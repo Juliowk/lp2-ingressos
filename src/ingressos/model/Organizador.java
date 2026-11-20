@@ -5,6 +5,7 @@ public class Organizador extends Usuario {
 
     public Organizador(int id, String nome, String login, String senha, String empresa) {
         super(id, nome, login, senha);
+        exigirTexto(empresa, "Empresa");
         this.empresa = empresa;
     }
 
