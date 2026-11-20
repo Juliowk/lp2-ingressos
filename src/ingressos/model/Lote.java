@@ -1,5 +1,8 @@
 package ingressos.model;
 
+import ingressos.exception.DadoInvalidoException;
+import ingressos.exception.IngressoEsgotadoException;
+
 public class Lote {
     private int numero;
     private double preco;
@@ -7,6 +10,12 @@ public class Lote {
     private int vendidos;
 
     public Lote(int numero, double preco, int quantidade) {
+        if (preco <= 0) {
+            throw new DadoInvalidoException("O preço do lote deve ser maior que zero");
+        }
+        if (quantidade <= 0) {
+            throw new DadoInvalidoException("A quantidade de ingressos do lote deve ser maior que zero");
+        }
         this.numero = numero;
         this.preco = preco;
         this.quantidade = quantidade;
@@ -14,15 +23,20 @@ public class Lote {
     }
 
     public boolean temVaga() {
-        throw new UnsupportedOperationException("TODO B-04");
+        return vendidos < quantidade;
     }
 
     public void ocuparVaga() {
-        throw new UnsupportedOperationException("TODO B-04");
+        if (!temVaga()) {
+            throw new IngressoEsgotadoException("Lote " + numero + " esgotado");
+        }
+        vendidos++;
     }
 
     public void liberarVaga() {
-        throw new UnsupportedOperationException("TODO B-04");
+        if (vendidos > 0) {
+            vendidos--;
+        }
     }
 
     public int getNumero() {
