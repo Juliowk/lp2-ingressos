@@ -1,5 +1,7 @@
 package ingressos.service;
 
+import ingressos.exception.AcessoNegadoException;
+import ingressos.exception.DadoInvalidoException;
 import ingressos.model.Cliente;
 import ingressos.model.Usuario;
 import ingressos.repository.UsuarioRepository;
@@ -16,10 +18,21 @@ public class AuthService {
     }
 
     public Cliente cadastrarCliente(String nome, String login, String senha, String cpf) {
-        throw new UnsupportedOperationException("TODO J-02");
+        if (usuarios.buscarPorLogin(login) != null)
+            throw new DadoInvalidoException("Login já está em uso");
+
+        Cliente cliente = new Cliente(usuarios.proximoId(), nome, login, senha, cpf);
+        usuarios.salvarCliente(cliente);
+
+        return cliente;
     }
 
     public Usuario login(String login, String senha) {
-        throw new UnsupportedOperationException("TODO J-02");
+        Usuario usuario = usuarios.buscarPorLogin(login);
+
+        if (usuario == null || !usuario.autenticar(senha))
+            throw new AcessoNegadoException("Login ou senha inválidos");
+
+        return usuario;
     }
 }
