@@ -1,5 +1,7 @@
 package ingressos.model;
 
+import ingressos.exception.DadoInvalidoException;
+import java.time.Duration;
 import java.time.LocalDateTime;
 
 public class EventoPresencial extends Evento {
@@ -7,12 +9,22 @@ public class EventoPresencial extends Evento {
 
     public EventoPresencial(int id, String nome, LocalDateTime dataHora, int capacidade, int organizadorId, String endereco) {
         super(id, nome, dataHora, capacidade, organizadorId);
+        if (endereco == null || endereco.isBlank()) {
+            throw new DadoInvalidoException("Endereço do evento presencial é obrigatório");
+        }
         this.endereco = endereco;
     }
 
     @Override
     public double percentualReembolso(LocalDateTime dataSolicitacao) {
-        throw new UnsupportedOperationException("TODO B-06");
+        long horas = Duration.between(dataSolicitacao, getDataHora()).toHours();
+        if (horas >= 7 * 24) {
+            return 1.0;
+        }
+        if (horas >= 48) {
+            return 0.5;
+        }
+        return 0.0;
     }
 
     public String getEndereco() {
