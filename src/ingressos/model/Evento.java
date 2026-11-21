@@ -2,10 +2,12 @@ package ingressos.model;
 
 import ingressos.exception.AcessoNegadoException;
 import ingressos.exception.DadoInvalidoException;
+import ingressos.exception.IdadeMinimaException;
 import ingressos.exception.IngressoEsgotadoException;
 import ingressos.exception.NaoEncontradoException;
 import ingressos.exception.NegocioException;
 import ingressos.exception.TransicaoInvalidaException;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -17,10 +19,11 @@ public abstract class Evento {
     private LocalDateTime dataHora;
     private int capacidade;
     private int organizadorId;
+    private ClassificacaoIndicativa classificacao;
     private boolean cancelado;
     private List<Lote> lotes;
 
-    public Evento(int id, String nome, LocalDateTime dataHora, int capacidade, int organizadorId) {
+    public Evento(int id, String nome, LocalDateTime dataHora, int capacidade, int organizadorId, ClassificacaoIndicativa classificacao) {
         if (nome == null || nome.isBlank()) {
             throw new DadoInvalidoException("Nome do evento é obrigatório");
         }
@@ -30,16 +33,26 @@ public abstract class Evento {
         if (dataHora == null || !dataHora.isAfter(LocalDateTime.now())) {
             throw new DadoInvalidoException("A data do evento precisa ser no futuro");
         }
+        if (classificacao == null) {
+            throw new DadoInvalidoException("Classificação indicativa é obrigatória");
+        }
         this.id = id;
         this.nome = nome;
         this.dataHora = dataHora;
         this.capacidade = capacidade;
         this.organizadorId = organizadorId;
+        this.classificacao = classificacao;
         this.cancelado = false;
         this.lotes = new ArrayList<>();
     }
 
     public abstract double percentualReembolso(LocalDateTime dataSolicitacao);
+
+    public void verificarIdade(Cliente cliente, LocalDate hoje) {
+        if (cliente.idade(hoje) < classificacao.getIdadeMinima()) {
+            throw new IdadeMinimaException("Evento para maiores de " + classificacao.getIdadeMinima() + " anos");
+        }
+    }
 
     public void adicionarLote(double preco, int quantidade) {
         if (cancelado) {
@@ -143,6 +156,10 @@ public abstract class Evento {
 
     public int getOrganizadorId() {
         return organizadorId;
+    }
+
+    public ClassificacaoIndicativa getClassificacao() {
+        return classificacao;
     }
 
     public boolean isCancelado() {

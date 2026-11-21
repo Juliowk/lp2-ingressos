@@ -1,4 +1,3 @@
-// src/ingressos/model/Ingresso.java
 package ingressos.model;
 
 import ingressos.exception.AcessoNegadoException;
@@ -41,14 +40,27 @@ public abstract class Ingresso {
                 && agora.isAfter(dataReserva.plusMinutes(MINUTOS_PARA_PAGAR));
     }
 
-    public void pagar(FormaPagamento forma, LocalDateTime agora) {
+    public void pagar(MeioPagamento meio, LocalDateTime agora) {
         if (status != StatusIngresso.RESERVADO) {
             throw new TransicaoInvalidaException("Só é possível pagar um ingresso RESERVADO. Status atual: " + status);
         }
         if (estaVencida(agora)) {
             throw new ReservaExpiradaException("O prazo de " + MINUTOS_PARA_PAGAR + " minutos para pagar acabou");
         }
-        this.pagamento = new Pagamento(calcularValor(), forma, agora);
+        double total = meio.calcularTotal(calcularValor());
+        meio.autorizar(total);
+        this.pagamento = new Pagamento(total, meio.getForma(), meio.getParcelas(), agora);
+        this.status = StatusIngresso.PAGO;
+    }
+
+    public void confirmarSemCobranca(FormaPagamento forma, LocalDateTime agora) {
+        if (status != StatusIngresso.RESERVADO) {
+            throw new TransicaoInvalidaException("Só é possível confirmar um ingresso RESERVADO. Status atual: " + status);
+        }
+        if (calcularValor() != 0) {
+            throw new NegocioException("Só ingresso gratuito dispensa pagamento");
+        }
+        this.pagamento = new Pagamento(0.0, forma, 1, agora);
         this.status = StatusIngresso.PAGO;
     }
 

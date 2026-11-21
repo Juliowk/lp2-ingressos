@@ -7,8 +7,9 @@ import java.time.LocalDateTime;
 public class EventoPresencial extends Evento {
     private String endereco;
 
-    public EventoPresencial(int id, String nome, LocalDateTime dataHora, int capacidade, int organizadorId, String endereco) {
-        super(id, nome, dataHora, capacidade, organizadorId);
+    public EventoPresencial(int id, String nome, LocalDateTime dataHora, int capacidade, int organizadorId,
+                            ClassificacaoIndicativa classificacao, String endereco) {
+        super(id, nome, dataHora, capacidade, organizadorId, classificacao);
         if (endereco == null || endereco.isBlank()) {
             throw new DadoInvalidoException("Endereço do evento presencial é obrigatório");
         }
