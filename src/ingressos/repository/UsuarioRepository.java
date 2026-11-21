@@ -5,6 +5,7 @@ import ingressos.model.Cliente;
 import ingressos.model.Organizador;
 import ingressos.model.Usuario;
 import java.util.List;
+import java.time.LocalDate;
 
 public class UsuarioRepository {
 
@@ -21,8 +22,11 @@ public class UsuarioRepository {
                 new TypeToken<List<Cliente>>(){}.getType());
 
         if (organizadores.isEmpty()) {
-            organizadores.add(new Organizador(1, "Organizador Padrão", "admin", "admin", "IMD Eventos"));
-            organizadores.add(new Organizador(2, "Outra Produtora", "org2", "org2", "Produtora 2"));
+            organizadores.add(new Organizador(1, "Organizador Padrão", "admin", "admin",
+                    "111.111.111-11", LocalDate.of(1990, 1, 1), "IMD Eventos"));
+            organizadores.add(new Organizador(2, "Outra Produtora", "org2", "org2", 
+                    "222.222.222-22", LocalDate.of(1985, 6, 15), "Produtora 2"));
+            
             ArquivoJson.salvar(ARQ_ORGANIZADORES, organizadores);
         }
     }
@@ -45,6 +49,11 @@ public class UsuarioRepository {
         for (Cliente c : clientes) {
             if (c.getId() == id) {
                 return c;
+            }
+        }
+        for (Organizador o : organizadores) {
+            if (o.getId() == id) {
+                return o;
             }
         }
         return null;

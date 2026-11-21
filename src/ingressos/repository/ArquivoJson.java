@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.lang.reflect.Type;
 import java.nio.file.*;
 import java.time.LocalDateTime;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -17,7 +18,11 @@ public class ArquivoJson {
                     (JsonSerializer<LocalDateTime>) (valor, tipo, ctx) -> new JsonPrimitive(valor.toString()))
             .registerTypeAdapter(LocalDateTime.class,
                     (JsonDeserializer<LocalDateTime>) (json, tipo, ctx) -> LocalDateTime.parse(json.getAsString()))
-            .create();
+            .registerTypeAdapter(LocalDate.class,
+                    (JsonSerializer<LocalDate>) (valor, tipo, ctx) -> new JsonPrimitive(valor.toString()))
+            .registerTypeAdapter(LocalDate.class,
+                    (JsonDeserializer<LocalDate>) (json, tipo, ctx) -> LocalDate.parse(json.getAsString()))
+                .create();
 
     public static <T> void salvar(String caminho, List<T> lista) {
         try {
@@ -25,7 +30,7 @@ public class ArquivoJson {
             Files.createDirectories(arquivo.getParent());
             Files.writeString(arquivo, GSON.toJson(lista));
         } catch (IOException e) {
-            throw new PersistenciaException("Erro ao ler " + caminho + ": " + e.getMessage());
+            throw new PersistenciaException("Erro ao salvar " + caminho + ": " + e.getMessage());
         }
     }
 
