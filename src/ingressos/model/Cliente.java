@@ -5,6 +5,7 @@ public class Cliente extends Usuario {
 
     public Cliente(int id, String nome, String login, String senha, String cpf) {
         super(id, nome, login, senha);
+        exigirTexto(cpf, "CPF");
         this.cpf = cpf;
     }
 

@@ -1,5 +1,6 @@
 package ingressos.model;
 
+import ingressos.exception.DadoInvalidoException;
 import java.time.LocalDateTime;
 
 public class IngressoCortesia extends Ingresso {
@@ -7,12 +8,15 @@ public class IngressoCortesia extends Ingresso {
 
     public IngressoCortesia(int id, int eventoId, int clienteId, LocalDateTime dataReserva, String motivo) {
         super(id, eventoId, clienteId, 0, 0.0, dataReserva);
+        if (motivo == null || motivo.isBlank()) {
+            throw new DadoInvalidoException("Motivo da cortesia é obrigatório");
+        }
         this.motivo = motivo;
     }
 
     @Override
     public double calcularValor() {
-        throw new UnsupportedOperationException("TODO B-08");
+        return 0.0;
     }
 
     public String getMotivo() {

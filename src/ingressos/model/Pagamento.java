@@ -1,5 +1,7 @@
 package ingressos.model;
 
+import ingressos.exception.DadoInvalidoException;
+import ingressos.exception.NegocioException;
 import java.time.LocalDateTime;
 
 public class Pagamento {
@@ -9,6 +11,15 @@ public class Pagamento {
     private double valorReembolsado;
 
     public Pagamento(double valor, FormaPagamento forma, LocalDateTime dataHora) {
+        if (valor < 0) {
+            throw new DadoInvalidoException("Valor do pagamento não pode ser negativo");
+        }
+        if (forma == null) {
+            throw new DadoInvalidoException("Forma de pagamento é obrigatória");
+        }
+        if (dataHora == null) {
+            throw new DadoInvalidoException("Data e hora do pagamento são obrigatórias");
+        }
         this.valor = valor;
         this.forma = forma;
         this.dataHora = dataHora;
@@ -16,7 +27,13 @@ public class Pagamento {
     }
 
     public void registrarReembolso(double valorDevolvido) {
-        throw new UnsupportedOperationException("TODO B-04");
+        if (valorDevolvido < 0 || valorDevolvido > valor) {
+            throw new DadoInvalidoException("Valor de reembolso inválido");
+        }
+        if (valorReembolsado > 0) {
+            throw new NegocioException("Pagamento já reembolsado");
+        }
+        this.valorReembolsado = valorDevolvido;
     }
 
     public double getValor() {

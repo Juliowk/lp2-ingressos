@@ -1,5 +1,7 @@
 package ingressos.model;
 
+import ingressos.exception.DadoInvalidoException;
+import java.time.Duration;
 import java.time.LocalDateTime;
 
 public class EventoOnline extends Evento {
@@ -7,12 +9,16 @@ public class EventoOnline extends Evento {
 
     public EventoOnline(int id, String nome, LocalDateTime dataHora, int capacidade, int organizadorId, String linkTransmissao) {
         super(id, nome, dataHora, capacidade, organizadorId);
+        if (linkTransmissao == null || linkTransmissao.isBlank()) {
+            throw new DadoInvalidoException("Link de transmissão do evento online é obrigatório");
+        }
         this.linkTransmissao = linkTransmissao;
     }
 
     @Override
     public double percentualReembolso(LocalDateTime dataSolicitacao) {
-        throw new UnsupportedOperationException("TODO B-06");
+        long horas = Duration.between(dataSolicitacao, getDataHora()).toHours();
+        return horas >= 24 ? 1.0 : 0.0;
     }
 
     public String getLinkTransmissao() {
