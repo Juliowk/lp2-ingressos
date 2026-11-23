@@ -1,5 +1,6 @@
 package ingressos.service;
 
+import ingressos.exception.NaoEncontradoException;
 import ingressos.model.ClassificacaoIndicativa;
 import ingressos.model.Cliente;
 import ingressos.model.Evento;
@@ -12,6 +13,7 @@ import ingressos.repository.IngressoRepository;
 import ingressos.repository.UsuarioRepository;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
 public class EventoService {
@@ -28,17 +30,30 @@ public class EventoService {
 
     public EventoPresencial criarEventoPresencial(Organizador organizador, String nome, LocalDateTime dataHora,
             int capacidade, ClassificacaoIndicativa classificacao, String endereco) {
-        throw new UnsupportedOperationException("TODO J-03");
+
+        EventoPresencial evento = new EventoPresencial(eventos.proximoId(), nome, dataHora, capacidade,
+                organizador.getId(), classificacao, endereco);
+
+        eventos.salvar(evento);
+        return evento;
     }
 
     public EventoOnline criarEventoOnline(Organizador organizador, String nome, LocalDateTime dataHora, int capacidade,
             ClassificacaoIndicativa classificacao,
             String link) {
-        throw new UnsupportedOperationException("TODO J-03");
+
+        EventoOnline evento = new EventoOnline(eventos.proximoId(), nome, dataHora, capacidade, organizador.getId(),
+                classificacao, link);
+
+        eventos.salvar(evento);
+        return evento;
     }
 
     public void adicionarLote(Organizador organizador, int eventoId, double preco, int quantidade) {
-        throw new UnsupportedOperationException("TODO J-03");
+        Evento evento = buscarEvento(eventoId);
+        evento.verificarDono(organizador);
+        evento.adicionarLote(preco, quantidade);
+        eventos.salvar(evento);
     }
 
     public void editarEvento(Organizador organizador, int eventoId, String novoNome, LocalDateTime novaDataHora) {
@@ -54,15 +69,32 @@ public class EventoService {
     }
 
     public List<Evento> listarDisponiveis() {
-        throw new UnsupportedOperationException("TODO J-03");
+        LocalDateTime agora = LocalDateTime.now();
+        List<Evento> disponiveis = new ArrayList<>();
+        
+        for (Evento evento : eventos.listarTodos()) {
+            if (evento.estaAbertoParaVenda(agora)) disponiveis.add(evento);
+        }
+
+        return disponiveis;
     }
 
     public List<Evento> listarDoOrganizador(Organizador organizador) {
-        throw new UnsupportedOperationException("TODO J-03");
+        List<Evento> disponiveis = new ArrayList<>();
+
+        for (Evento evento : eventos.listarTodos()) {
+            if (evento.getOrganizadorId() == organizador.getId()) disponiveis.add(evento);
+        }
+
+        return disponiveis;
     }
 
     public Evento buscarEvento(int eventoId) {
-        throw new UnsupportedOperationException("TODO J-03");
+        Evento evento = eventos.buscarPorId(eventoId);
+        if (evento == null)
+            throw new NaoEncontradoException("Evento " + eventoId + " nao encontrado");
+
+        return evento;
     }
 
     public List<Evento> recomendarEventos(Cliente cliente) {
