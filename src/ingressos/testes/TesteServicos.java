@@ -1,5 +1,7 @@
 package ingressos.testes;
 
+import java.time.LocalDate;
+
 import ingressos.exception.AcessoNegadoException;
 import ingressos.exception.DadoInvalidoException;
 import ingressos.model.Cliente;
@@ -19,7 +21,7 @@ public class TesteServicos {
         IngressoRepository ingressos = new IngressoRepository();
 
         AuthService auth = new AuthService(usuarios);
-        EventoService eventoService = new EventoService(eventos, ingressos);
+        EventoService eventoService = new EventoService(eventos, ingressos, usuarios);
         IngressoService ingressoService = new IngressoService(eventos, ingressos, usuarios);
         RelatorioService relatorioService = new RelatorioService(eventos, ingressos);
 
@@ -29,11 +31,11 @@ public class TesteServicos {
     private static void testarAuth(AuthService auth) {
         System.out.println("===== J-02: AuthService =====");
 
-        Cliente ana = auth.cadastrarCliente("Ana", "ana", "1234", "111.111.111-11");
+        Cliente ana = auth.cadastrarCliente("Ana", "ana", "1234", "111.111.111-11", LocalDate.of(2000, 1, 1));
         System.out.println("OK 1 - cadastrou '" + ana.getLogin() + "' com id " + ana.getId());
 
         try {
-            auth.cadastrarCliente("Outra Ana", "ana", "9999", "222.222.222-22");
+            auth.cadastrarCliente("Outra Ana", "ana", "9999", "222.222.222-22", LocalDate.of(2000, 1, 1));
             System.out.println("FALHOU 2 - aceitou um login repetido");
         } catch (DadoInvalidoException e) {
             System.out.println("OK 2 - login repetido barrado: " + e.getMessage());

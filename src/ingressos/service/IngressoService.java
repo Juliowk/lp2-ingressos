@@ -3,9 +3,10 @@ package ingressos.service;
 import java.util.List;
 
 import ingressos.model.Cliente;
-import ingressos.model.FormaPagamento;
 import ingressos.model.Ingresso;
+import ingressos.model.MeioPagamento;
 import ingressos.model.Organizador;
+import ingressos.model.Pagamento;
 import ingressos.model.TipoComprovante;
 import ingressos.repository.EventoRepository;
 import ingressos.repository.IngressoRepository;
@@ -33,7 +34,7 @@ public class IngressoService {
         throw new UnsupportedOperationException("TODO J-04");
     }
 
-    public void pagar(Cliente cliente, int ingressoId, FormaPagamento forma) {
+    public Pagamento pagar(Cliente cliente, int ingressoId, MeioPagamento meio) {
         throw new UnsupportedOperationException("TODO J-05");
     }
 
@@ -57,7 +58,7 @@ public class IngressoService {
         throw new UnsupportedOperationException("TODO J-05");
     }
 
-    public void fazerChekIn(Organizador organizador, int ingressoId) {
+    public void fazerCheckIn(Organizador organizador, int ingressoId) {
         throw new UnsupportedOperationException("TODO J-07");
     }
 }

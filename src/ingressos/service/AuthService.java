@@ -1,5 +1,7 @@
 package ingressos.service;
 
+import java.time.LocalDate;
+
 import ingressos.exception.AcessoNegadoException;
 import ingressos.exception.DadoInvalidoException;
 import ingressos.model.Cliente;
@@ -17,11 +19,11 @@ public class AuthService {
         this.usuarios = usuarios;
     }
 
-    public Cliente cadastrarCliente(String nome, String login, String senha, String cpf) {
+    public Cliente cadastrarCliente(String nome, String login, String senha, String cpf, LocalDate dataNascimento) {
         if (usuarios.buscarPorLogin(login) != null)
             throw new DadoInvalidoException("Login já está em uso");
 
-        Cliente cliente = new Cliente(usuarios.proximoId(), nome, login, senha, cpf);
+        Cliente cliente = new Cliente(usuarios.proximoId(), nome, login, senha, cpf, dataNascimento);
         usuarios.salvarCliente(cliente);
 
         return cliente;
