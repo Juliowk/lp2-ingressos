@@ -2,18 +2,27 @@ package ingressos.testes;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
 import ingressos.exception.AcessoNegadoException;
 import ingressos.exception.DadoInvalidoException;
 import ingressos.exception.LimiteIngressosException;
 import ingressos.exception.NaoEncontradoException;
 import ingressos.exception.NegocioException;
+import ingressos.exception.PagamentoRecusadoException;
+import ingressos.exception.TransicaoInvalidaException;
+import ingressos.model.CartaoCredito;
 import ingressos.model.ClassificacaoIndicativa;
 import ingressos.model.Cliente;
 import ingressos.model.EventoOnline;
 import ingressos.model.EventoPresencial;
 import ingressos.model.Ingresso;
+import ingressos.model.IngressoInteira;
+import ingressos.model.Lote;
 import ingressos.model.Organizador;
+import ingressos.model.Pagamento;
+import ingressos.model.Pix;
+import ingressos.model.StatusIngresso;
 import ingressos.model.TipoComprovante;
 import ingressos.model.Usuario;
 import ingressos.repository.EventoRepository;
@@ -38,6 +47,7 @@ public class TesteServicos {
         testarAuth(auth);
         EventoPresencial show = testarEventos(eventoService, usuarios);
         testarIngressos(ingressoService, auth, usuarios, show);
+        testarPagamento(ingressoService, ingressos, usuarios, show);
     }
 
     private static void testarAuth(AuthService auth) {
@@ -216,5 +226,72 @@ public class TesteServicos {
         } catch (NaoEncontradoException e) {
             System.out.println("OK 9 - evento inexistente barrado: " + e.getMessage());
         }
+    }
+
+    private static void testarPagamento(IngressoService ingressoService, IngressoRepository ingressos,
+            UsuarioRepository usuarios, EventoPresencial show) {
+
+        System.out.println("===== J-05: pagar, listar e expirar =====");
+
+        Cliente ana = (Cliente) usuarios.buscarPorLogin("ana");
+        Cliente bia = (Cliente) usuarios.buscarPorLogin("bia");
+
+        List<Ingresso> daAna = ingressoService.listarDoCliente(ana);
+
+        if (daAna.size() == 4)
+            System.out.println("OK 1 - listarDoCliente trouxe os 4 ingressos da ana");
+        else
+            System.out.println("FALHOU 1 - listarDoCliente trouxe " + daAna.size() + " (esperado 4)");
+
+        Ingresso primeiro = daAna.get(0);
+        Pagamento recibo = ingressoService.pagar(ana, primeiro.getId(), new Pix());
+
+        if (Math.abs(recibo.getValor() - 38.0) < 0.001 && primeiro.getStatus() == StatusIngresso.PAGO)
+            System.out.println("OK 2 - inteira de R$ 40 paga no Pix por R$ " + recibo.getValor() + " e ficou PAGO");
+        else
+            System.out.println("FALHOU 2 - recibo de R$ " + recibo.getValor() + " e status " + primeiro.getStatus()
+                    + " (esperado R$ 38.0 e PAGO)");
+
+        try {
+            ingressoService.pagar(ana, primeiro.getId(), new Pix());
+            System.out.println("FALHOU 3 - pagou o mesmo ingresso duas vezes");
+        } catch (TransicaoInvalidaException e) {
+            System.out.println("OK 3 - pagar de novo barrado: " + e.getMessage());
+        }
+
+        try {
+            ingressoService.pagar(bia, daAna.get(1).getId(), new Pix());
+            System.out.println("FALHOU 4 - a bia pagou um ingresso da ana");
+        } catch (AcessoNegadoException e) {
+            System.out.println("OK 4 - ingresso de outra pessoa barrado: " + e.getMessage());
+        }
+
+        Ingresso meia = ingressoService.listarDoCliente(bia).get(0);
+
+        try {
+            ingressoService.pagar(bia, meia.getId(), new CartaoCredito("1234567812345678", "Bia", 6));
+            System.out.println("FALHOU 5 - aceitou parcela menor que R$ 10");
+        } catch (PagamentoRecusadoException e) {
+            if (meia.getStatus() == StatusIngresso.RESERVADO)
+                System.out.println("OK 5 - cartao recusado e a meia continua reservado: " + e.getMessage());
+            else
+                System.out.println("FALHOU 5 - recusou, mas o status virou " + meia.getStatus());
+        }
+
+        Lote lote2 = show.buscarLote(2);
+        lote2.ocuparVaga();
+        IngressoInteira antiga = new IngressoInteira(ingressos.proximoId(), show.getId(), bia.getId(), 2, 60,
+                LocalDateTime.now().minusMinutes(11));
+
+        ingressos.salvar(antiga);
+        int vendidosAntes = lote2.getVendidos();
+        int expiradas = ingressoService.expirarReservasVencidas();
+
+        if (expiradas == 1 && antiga.getStatus() == StatusIngresso.EXPIRADO && lote2.getVendidos() == vendidosAntes - 1)
+            System.out.println("OK 6 - a reserva de 11 minutos atras expirou e devolveu a vaga (vendidos: "
+                    + vendidosAntes + " -> " + lote2.getVendidos() + ")");
+        else
+            System.out.println("FALHOU 6 - expiradas: " + expiradas + ", status: " + antiga.getStatus()
+                    + ", vendidos: " + vendidosAntes + " -> " + lote2.getVendidos());
     }
 }

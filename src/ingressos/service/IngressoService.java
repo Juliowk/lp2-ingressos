@@ -43,7 +43,8 @@ public class IngressoService {
         validarLimite(cliente.getId(), eventoId);
 
         Lote lote = evento.getLoteAtual();
-        Ingresso novo = new IngressoInteira(ingressos.proximoId(), eventoId, cliente.getId(), lote.getNumero(), lote.getPreco(), LocalDateTime.now());
+        Ingresso novo = new IngressoInteira(ingressos.proximoId(), eventoId, cliente.getId(), lote.getNumero(),
+                lote.getPreco(), LocalDateTime.now());
         lote.ocuparVaga();
 
         ingressos.salvar(novo);
@@ -60,7 +61,8 @@ public class IngressoService {
         validarLimite(cliente.getId(), eventoId);
 
         Lote lote = evento.getLoteAtual();
-        Ingresso novo = new IngressoMeia(ingressos.proximoId(), eventoId, cliente.getId(), lote.getNumero(), lote.getPreco(), LocalDateTime.now(), tipo, numeroComprovante);
+        Ingresso novo = new IngressoMeia(ingressos.proximoId(), eventoId, cliente.getId(), lote.getNumero(),
+                lote.getPreco(), LocalDateTime.now(), tipo, numeroComprovante);
         lote.ocuparVaga();
 
         ingressos.salvar(novo);
@@ -69,7 +71,13 @@ public class IngressoService {
     }
 
     public Pagamento pagar(Cliente cliente, int ingressoId, MeioPagamento meio) {
-        throw new UnsupportedOperationException("TODO J-05");
+        expirarReservasVencidas();
+
+        Ingresso ingresso = buscarDoCliente(cliente, ingressoId);
+        ingresso.pagar(meio, LocalDateTime.now());
+        ingressos.salvar(ingresso);
+
+        return ingresso.getPagamento();
     }
 
     public double cancelar(Cliente cliente, int ingressoId) {
@@ -85,11 +93,23 @@ public class IngressoService {
     }
 
     public List<Ingresso> listarDoCliente(Cliente cliente) {
-        throw new UnsupportedOperationException("TODO J-05");
+        return ingressos.listarPorCliente(cliente.getId());
     }
 
     public int expirarReservasVencidas() {
-        throw new UnsupportedOperationException("TODO J-05");
+        LocalDateTime agora = LocalDateTime.now();
+        int expiradas = 0;
+
+        for (Ingresso ingresso : ingressos.listarTodos()) {
+            if (ingresso.estaVencida(agora)) {
+                ingresso.expirar(agora);
+                liberarVaga(ingresso);
+                ingressos.salvar(ingresso);
+                expiradas++;
+            }
+        }
+
+        return expiradas;
     }
 
     public void fazerCheckIn(Organizador organizador, int ingressoId) {
@@ -128,5 +148,13 @@ public class IngressoService {
 
         ingresso.verificarTitular(cliente);
         return ingresso;
+    }
+
+    private void liberarVaga(Ingresso ingresso) {
+        if (ingresso.getNumeroLote() > 0) {
+            Evento evento = eventos.buscarPorId(ingresso.getEventoId());
+            evento.buscarLote(ingresso.getNumeroLote()).liberarVaga();
+            eventos.salvar(evento);
+        }
     }
 }
