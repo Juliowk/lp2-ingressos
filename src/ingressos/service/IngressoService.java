@@ -1,9 +1,17 @@
 package ingressos.service;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
+import ingressos.exception.LimiteIngressosException;
+import ingressos.exception.NaoEncontradoException;
+import ingressos.exception.NegocioException;
 import ingressos.model.Cliente;
+import ingressos.model.Evento;
 import ingressos.model.Ingresso;
+import ingressos.model.IngressoInteira;
+import ingressos.model.IngressoMeia;
+import ingressos.model.Lote;
 import ingressos.model.MeioPagamento;
 import ingressos.model.Organizador;
 import ingressos.model.Pagamento;
@@ -27,11 +35,37 @@ public class IngressoService {
     }
 
     public Ingresso reservarInteira(Cliente cliente, int eventoId) {
-        throw new UnsupportedOperationException("TODO J-04");
+        Evento evento = buscarEventoAberto(eventoId);
+
+        if (evento.getOrganizadorId() == cliente.getId())
+            throw new NegocioException("O organizador nao compra ingresso do proprio evento. Use a cortesia.");
+
+        validarLimite(cliente.getId(), eventoId);
+
+        Lote lote = evento.getLoteAtual();
+        Ingresso novo = new IngressoInteira(ingressos.proximoId(), eventoId, cliente.getId(), lote.getNumero(), lote.getPreco(), LocalDateTime.now());
+        lote.ocuparVaga();
+
+        ingressos.salvar(novo);
+        eventos.salvar(evento);
+        return novo;
     }
 
     public Ingresso reservarMeia(Cliente cliente, int eventoId, TipoComprovante tipo, String numeroComprovante) {
-        throw new UnsupportedOperationException("TODO J-04");
+        Evento evento = buscarEventoAberto(eventoId);
+
+        if (evento.getOrganizadorId() == cliente.getId())
+            throw new NegocioException("O organizador nao compra ingresso do proprio evento. Use a cortesia.");
+
+        validarLimite(cliente.getId(), eventoId);
+
+        Lote lote = evento.getLoteAtual();
+        Ingresso novo = new IngressoMeia(ingressos.proximoId(), eventoId, cliente.getId(), lote.getNumero(), lote.getPreco(), LocalDateTime.now(), tipo, numeroComprovante);
+        lote.ocuparVaga();
+
+        ingressos.salvar(novo);
+        eventos.salvar(evento);
+        return novo;
     }
 
     public Pagamento pagar(Cliente cliente, int ingressoId, MeioPagamento meio) {
@@ -60,5 +94,39 @@ public class IngressoService {
 
     public void fazerCheckIn(Organizador organizador, int ingressoId) {
         throw new UnsupportedOperationException("TODO J-07");
+    }
+
+    private Evento buscarEventoAberto(int eventoId) {
+        Evento evento = eventos.buscarPorId(eventoId);
+
+        if (evento == null)
+            throw new NaoEncontradoException("Evento " + eventoId + " nao encontrado");
+        if (!evento.estaAbertoParaVenda(LocalDateTime.now()))
+            throw new NegocioException("Evento cancelado ou ja realizado");
+
+        return evento;
+    }
+
+    private void validarLimite(int clientId, int eventoId) {
+        int ativos = 0;
+        for (Ingresso i : ingressos.listarPorEvento(eventoId)) {
+            if (i.getClienteId() == clientId && i.estaAtivo())
+                ativos++;
+        }
+
+        if (ativos >= LIMITE_POR_CLIENTE)
+            throw new LimiteIngressosException(
+                    "Limite de " + LIMITE_POR_CLIENTE + " ingressos por cliente nesse evento");
+    }
+
+    private Ingresso buscarDoCliente(Cliente cliente, int ingressoId) {
+        Ingresso ingresso = ingressos.buscarPorId(ingressoId);
+
+        if (ingresso == null) {
+            throw new NaoEncontradoException("Ingresso " + ingressoId + " nao encontrado");
+        }
+
+        ingresso.verificarTitular(cliente);
+        return ingresso;
     }
 }

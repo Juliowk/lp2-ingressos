@@ -5,13 +5,16 @@ import java.time.LocalDateTime;
 
 import ingressos.exception.AcessoNegadoException;
 import ingressos.exception.DadoInvalidoException;
+import ingressos.exception.LimiteIngressosException;
 import ingressos.exception.NaoEncontradoException;
 import ingressos.exception.NegocioException;
 import ingressos.model.ClassificacaoIndicativa;
 import ingressos.model.Cliente;
 import ingressos.model.EventoOnline;
 import ingressos.model.EventoPresencial;
+import ingressos.model.Ingresso;
 import ingressos.model.Organizador;
+import ingressos.model.TipoComprovante;
 import ingressos.model.Usuario;
 import ingressos.repository.EventoRepository;
 import ingressos.repository.IngressoRepository;
@@ -33,7 +36,8 @@ public class TesteServicos {
         RelatorioService relatorioService = new RelatorioService(eventos, ingressos);
 
         testarAuth(auth);
-        testarEventos(eventoService, usuarios);
+        EventoPresencial show = testarEventos(eventoService, usuarios);
+        testarIngressos(ingressoService, auth, usuarios, show);
     }
 
     private static void testarAuth(AuthService auth) {
@@ -60,7 +64,7 @@ public class TesteServicos {
         }
     }
 
-    private static void testarEventos(EventoService eventoService, UsuarioRepository usuarioRepository) {
+    private static EventoPresencial testarEventos(EventoService eventoService, UsuarioRepository usuarioRepository) {
         System.out.println("===== J-03: EventoService =====");
 
         Organizador admin = (Organizador) usuarioRepository.buscarPorLogin("admin");
@@ -136,5 +140,81 @@ public class TesteServicos {
             System.out.println(
                     "FALHOU 10 - admin tem " + doAdmin + " (esperado 2) e org2 tem " + doOrg2 + " (esperado 0)");
 
+        return show;
+    }
+
+    private static void testarIngressos(IngressoService ingressoService, AuthService auth, UsuarioRepository usuarios,
+            EventoPresencial show) {
+        System.out.println("===== J-04: reservar ingresso =====");
+
+        Cliente ana = (Cliente) usuarios.buscarPorLogin("ana");
+        Cliente bia = auth.cadastrarCliente("Bia", "bia", "1234", "333.333.333-33", LocalDate.of(2000, 1, 1));
+        Organizador admin = (Organizador) usuarios.buscarPorLogin("admin");
+        Organizador org2 = (Organizador) usuarios.buscarPorLogin("org2");
+
+        Ingresso primeiro = ingressoService.reservarInteira(ana, show.getId());
+        Ingresso segundo = ingressoService.reservarInteira(ana, show.getId());
+
+        if (primeiro.getNumeroLote() == 1 && segundo.getNumeroLote() == 1)
+            System.out.println(
+                    "OK 1 - as duas primeiras reservas ficaram no lote 1 (R$ " + primeiro.getPrecoLote() + ")");
+        else
+            System.out.println(
+                    "FALHOU 1 - ficaram nos lotes " + primeiro.getNumeroLote() + " e " + segundo.getNumeroLote()
+                            + " (esperado 1 e 1)");
+
+        Ingresso terceiro = ingressoService.reservarInteira(ana, show.getId());
+
+        if (terceiro.getNumeroLote() == 2 && terceiro.getPrecoLote() == 60)
+            System.out.println("OK 2 - virada de lote: a terceira reserva foi para o lote 2, R$ 60 (RN04)");
+        else
+            System.out.println("FALHOU 2 - a terceira ficou no lote " + terceiro.getNumeroLote() + " por R$ "
+                    + terceiro.getPrecoLote() + " (esperado lote 2, R$ 60)");
+
+        ingressoService.reservarInteira(ana, show.getId());
+        System.out.println("OK 3 - a quarta reserva da ana foi aceita");
+
+        try {
+            ingressoService.reservarInteira(ana, show.getId());
+            System.out.println("FALHOU 4 - aceitou o quinto ingresso da ana (RN03)");
+        } catch (LimiteIngressosException e) {
+            System.out.println("OK 4 - RN03 barrada: " + e.getMessage());
+        }
+
+        int vendidosAntes = show.totalVendidos();
+        try {
+            ingressoService.reservarMeia(bia, show.getId(), TipoComprovante.ESTUDANTE, "");
+            System.out.println("FALHOU 5 - aceitou meia sem comprovante (RN07)");
+        } catch (DadoInvalidoException e) {
+            if (show.totalVendidos() == vendidosAntes)
+                System.out.println("OK 5 - meia sem comprovante barrada e a vaga nao foi gasta: " + e.getMessage());
+            else
+                System.out.println("FALHOU 5 - barrou a meia, mas gastou a vaga (vendidos: " + vendidosAntes + " -> "
+                        + show.totalVendidos() + ")");
+        }
+
+        Ingresso meia = ingressoService.reservarMeia(bia, show.getId(), TipoComprovante.ESTUDANTE, "2024001");
+
+        if (meia.calcularValor() == 30)
+            System.out.println("OK 6 - a meia do lote 2 custa R$ 30 (RN07)");
+        else
+            System.out.println("FALHOU 6 - a meia custa R$ " + meia.calcularValor() + " (esperado R$ 30)");
+
+        try {
+            ingressoService.reservarInteira(admin, show.getId());
+            System.out.println("FALHOU 7 - o admin comprou ingresso do proprio evento (RN20)");
+        } catch (NegocioException e) {
+            System.out.println("OK 7 - RN20 barrada: " + e.getMessage());
+        }
+
+        Ingresso doOrg2 = ingressoService.reservarInteira(org2, show.getId());
+        System.out.println("OK 8 - org2 comprou no show do admin (ingresso " + doOrg2.getId() + ")");
+
+        try {
+            ingressoService.reservarInteira(ana, 999);
+            System.out.println("FALHOU 9 - reservou num evento que nao existe");
+        } catch (NaoEncontradoException e) {
+            System.out.println("OK 9 - evento inexistente barrado: " + e.getMessage());
+        }
     }
 }
