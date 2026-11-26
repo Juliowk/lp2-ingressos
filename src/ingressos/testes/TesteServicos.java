@@ -6,6 +6,7 @@ import java.util.List;
 
 import ingressos.exception.AcessoNegadoException;
 import ingressos.exception.DadoInvalidoException;
+import ingressos.exception.IngressoEsgotadoException;
 import ingressos.exception.LimiteIngressosException;
 import ingressos.exception.NaoEncontradoException;
 import ingressos.exception.NegocioException;
@@ -16,7 +17,9 @@ import ingressos.model.ClassificacaoIndicativa;
 import ingressos.model.Cliente;
 import ingressos.model.EventoOnline;
 import ingressos.model.EventoPresencial;
+import ingressos.model.FormaPagamento;
 import ingressos.model.Ingresso;
+import ingressos.model.IngressoCortesia;
 import ingressos.model.IngressoInteira;
 import ingressos.model.IngressoMeia;
 import ingressos.model.Lote;
@@ -48,6 +51,7 @@ public class TesteServicos {
         testarIngressos(ingressoService, auth, usuarios, show);
         testarPagamento(ingressoService, ingressos, usuarios, show);
         testarCancelarETransferir(ingressoService, eventoService, usuarios, show);
+        testarCortesiaECheckin(ingressoService, eventoService, usuarios, show);
     }
 
     private static void testarAuth(AuthService auth) {
@@ -380,6 +384,101 @@ public class TesteServicos {
             System.out.println("FALHOU 8 - transferiu para um login que nao existe");
         } catch (NaoEncontradoException e) {
             System.out.println("OK 8 - destino inexistente barrado: " + e.getMessage());
+        }
+    }
+
+    private static void testarCortesiaECheckin(IngressoService ingressoService, EventoService eventoService,
+            UsuarioRepository usuarios, EventoPresencial show) {
+        System.out.println("===== J-07: cortesia e check-in =====");
+
+        Cliente ana = (Cliente) usuarios.buscarPorLogin("ana");
+        Cliente bia = (Cliente) usuarios.buscarPorLogin("bia");
+        Organizador admin = (Organizador) usuarios.buscarPorLogin("admin");
+        Organizador org2 = (Organizador) usuarios.buscarPorLogin("org2");
+
+        Ingresso cortesia = ingressoService.emitirCortesia(admin, show.getId(), "ana", "Convidada");
+
+        if (cortesia instanceof IngressoCortesia && cortesia.getStatus() == StatusIngresso.PAGO
+                && cortesia.getPagamento().getValor() == 0.0
+                && cortesia.getPagamento().getForma() == FormaPagamento.CORTESIA)
+            System.out.println("OK 1 - cortesia emitida para a ana: ja nasce PAGO, R$ 0, forma CORTESIA");
+        else
+            System.out.println("FALHOU 1 - status " + cortesia.getStatus() + ", pagamento " + cortesia.getPagamento());
+
+        try {
+            ingressoService.emitirCortesia(org2, show.getId(), "bia", "Amiga");
+            System.out.println("FALHOU 2 - org2 emitiu cortesia no show do admin (RN08)");
+        } catch (AcessoNegadoException e) {
+            System.out.println("OK 2 - so o dono emite cortesia: " + e.getMessage());
+        }
+
+        try {
+            ingressoService.emitirCortesia(admin, show.getId(), "fulano", "Imprensa");
+            System.out.println("FALHOU 3 - emitiu cortesia para um login que nao existe");
+        } catch (NaoEncontradoException e) {
+            System.out.println("OK 3 - cliente inexistente barrado: " + e.getMessage());
+        }
+
+        ingressoService.emitirCortesia(admin, show.getId(), "bia", "Imprensa");
+        System.out.println("OK 4 - segunda cortesia (bia) aceita");
+
+        try {
+            ingressoService.emitirCortesia(admin, show.getId(), "ana", "Mais uma");
+            System.out.println("FALHOU 5 - aceitou a terceira cortesia num evento de capacidade 20 (RN08)");
+        } catch (IngressoEsgotadoException e) {
+            System.out.println("OK 5 - RN08 barrada: " + e.getMessage());
+        }
+
+        EventoPresencial aula = eventoService.criarEventoPresencial(admin, "Aula de hoje",
+                LocalDate.now().atTime(23, 59), 10, ClassificacaoIndicativa.LIVRE, "Sala B");
+
+        eventoService.adicionarLote(admin, aula.getId(), 40.0, 5);
+
+        Ingresso daAula = ingressoService.reservarInteira(ana, aula.getId());
+        ingressoService.pagar(ana, daAula.getId(), new Pix());
+
+        try {
+            ingressoService.fazerCheckIn(org2, daAula.getId());
+            System.out.println("FALHOU 6 - org2 fez check-in no evento do admin (RN13)");
+        } catch (AcessoNegadoException e) {
+            System.out.println("OK 6 - so o dono faz check-in: " + e.getMessage());
+        }
+
+        ingressoService.fazerCheckIn(admin, daAula.getId());
+
+        if (daAula.getStatus() == StatusIngresso.UTILIZADO)
+            System.out.println("OK 7 - check-in de ingresso pago num evento de hoje: UTILIZADO");
+        else
+            System.out.println("FALHOU 7 - status: " + daAula.getStatus() + " (esperado UTILIZADO)");
+
+        try {
+            ingressoService.fazerCheckIn(admin, daAula.getId());
+            System.out.println("FALHOU 8 - o mesmo ingresso entrou duas vezes (RN10)");
+        } catch (TransicaoInvalidaException e) {
+            System.out.println("OK 8 - check-in repetido barrado: " + e.getMessage());
+        }
+
+        Ingresso naoPago = ingressoService.reservarInteira(bia, aula.getId());
+
+        try {
+            ingressoService.fazerCheckIn(admin, naoPago.getId());
+            System.out.println("FALHOU 9 - ingresso so reservado entrou (RN10)");
+        } catch (TransicaoInvalidaException e) {
+            System.out.println("OK 9 - ingresso nao pago barrado: " + e.getMessage());
+        }
+
+        try {
+            ingressoService.fazerCheckIn(admin, cortesia.getId());
+            System.out.println("FALHOU 10 - check-in aceito 10 dias antes do show (RN10)");
+        } catch (NegocioException e) {
+            System.out.println("OK 10 - check-in fora do dia barrado: " + e.getMessage());
+        }
+
+        try {
+            ingressoService.fazerCheckIn(admin, 999);
+            System.out.println("FALHOU 11 - fez check-in de um ingresso que nao existe");
+        } catch (NaoEncontradoException e) {
+            System.out.println("OK 11 - ingresso inexistente barrado: " + e.getMessage());
         }
     }
 }

@@ -3,12 +3,15 @@ package ingressos.service;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import ingressos.exception.IngressoEsgotadoException;
 import ingressos.exception.LimiteIngressosException;
 import ingressos.exception.NaoEncontradoException;
 import ingressos.exception.NegocioException;
 import ingressos.model.Cliente;
 import ingressos.model.Evento;
+import ingressos.model.FormaPagamento;
 import ingressos.model.Ingresso;
+import ingressos.model.IngressoCortesia;
 import ingressos.model.IngressoInteira;
 import ingressos.model.IngressoMeia;
 import ingressos.model.Lote;
@@ -100,17 +103,42 @@ public class IngressoService {
         Ingresso ingresso = buscarDoCliente(cliente, ingressoId);
         Usuario destino = usuarios.buscarPorLogin(loginDestino);
 
-        if (!(destino instanceof Cliente)) throw new NaoEncontradoException("Cliente destino nao encontrado");
+        if (!(destino instanceof Cliente))
+            throw new NaoEncontradoException("Cliente destino nao encontrado");
 
         validarLimite(destino.getId(), ingresso.getEventoId());
-    
+
         ingresso.transferirPara(destino.getId());
         ingressos.salvar(ingresso);
     }
 
     public synchronized Ingresso emitirCortesia(Organizador organizador, int eventoId, String loginCliente,
             String motivo) {
-        throw new UnsupportedOperationException("TODO J-07");
+        LocalDateTime agora = LocalDateTime.now();
+        Evento evento = buscarEventoAberto(eventoId);
+        evento.verificarDono(organizador);
+
+        Usuario destino = usuarios.buscarPorLogin(loginCliente);
+        if (!(destino instanceof Cliente))
+            throw new NaoEncontradoException("Cliente " + loginCliente + " nao encontrado");
+
+        int emitidas = 0;
+        for (Ingresso ingresso : ingressos.listarPorEvento(eventoId)) {
+            if (ingresso instanceof IngressoCortesia && ingresso.estaAtivo())
+                emitidas++;
+        }
+
+        if (emitidas >= evento.cotaCortesias())
+            throw new IngressoEsgotadoException("Cota de cortesias esgotada (maximo " + evento.cotaCortesias() + ")");
+
+        validarLimite(destino.getId(), eventoId);
+        IngressoCortesia cortesia = new IngressoCortesia(ingressos.proximoId(), eventoId, destino.getId(), agora,
+                motivo);
+
+        cortesia.confirmarSemCobranca(FormaPagamento.CORTESIA, agora);
+
+        ingressos.salvar(cortesia);
+        return cortesia;
     }
 
     public List<Ingresso> listarDoCliente(Cliente cliente) {
@@ -134,7 +162,16 @@ public class IngressoService {
     }
 
     public synchronized void fazerCheckIn(Organizador organizador, int ingressoId) {
-        throw new UnsupportedOperationException("TODO J-07");
+        Ingresso ingresso = ingressos.buscarPorId(ingressoId);
+        if (ingresso == null)
+            throw new NaoEncontradoException("Ingresso " + ingressoId + " nao encontrado");
+
+        Evento evento = eventos.buscarPorId(ingresso.getEventoId());
+        evento.verificarDono(organizador);
+
+        ingresso.utilizar(evento.getDataHora(), LocalDateTime.now());
+
+        ingressos.salvar(ingresso);
     }
 
     private Evento buscarEventoAberto(int eventoId) {
