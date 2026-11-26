@@ -34,7 +34,7 @@ public class IngressoService {
         this.usuarios = usuarios;
     }
 
-    public Ingresso reservarInteira(Cliente cliente, int eventoId) {
+    public synchronized Ingresso reservarInteira(Cliente cliente, int eventoId) {
         Evento evento = buscarEventoAberto(eventoId);
 
         if (evento.getOrganizadorId() == cliente.getId())
@@ -52,7 +52,8 @@ public class IngressoService {
         return novo;
     }
 
-    public Ingresso reservarMeia(Cliente cliente, int eventoId, TipoComprovante tipo, String numeroComprovante) {
+    public synchronized Ingresso reservarMeia(Cliente cliente, int eventoId, TipoComprovante tipo,
+            String numeroComprovante) {
         Evento evento = buscarEventoAberto(eventoId);
 
         if (evento.getOrganizadorId() == cliente.getId())
@@ -70,7 +71,7 @@ public class IngressoService {
         return novo;
     }
 
-    public Pagamento pagar(Cliente cliente, int ingressoId, MeioPagamento meio) {
+    public synchronized Pagamento pagar(Cliente cliente, int ingressoId, MeioPagamento meio) {
         expirarReservasVencidas();
 
         Ingresso ingresso = buscarDoCliente(cliente, ingressoId);
@@ -80,15 +81,16 @@ public class IngressoService {
         return ingresso.getPagamento();
     }
 
-    public double cancelar(Cliente cliente, int ingressoId) {
+    public synchronized double cancelar(Cliente cliente, int ingressoId) {
         throw new UnsupportedOperationException("TODO J-06");
     }
 
-    public void transferir(Cliente cliente, int ingressoId, String loginDestino) {
+    public synchronized void transferir(Cliente cliente, int ingressoId, String loginDestino) {
         throw new UnsupportedOperationException("TODO J-06");
     }
 
-    public Ingresso emitirCortesia(Organizador organizador, int eventoId, String loginCliente, String motivo) {
+    public synchronized Ingresso emitirCortesia(Organizador organizador, int eventoId, String loginCliente,
+            String motivo) {
         throw new UnsupportedOperationException("TODO J-07");
     }
 
@@ -96,7 +98,7 @@ public class IngressoService {
         return ingressos.listarPorCliente(cliente.getId());
     }
 
-    public int expirarReservasVencidas() {
+    public synchronized int expirarReservasVencidas() {
         LocalDateTime agora = LocalDateTime.now();
         int expiradas = 0;
 
@@ -112,7 +114,7 @@ public class IngressoService {
         return expiradas;
     }
 
-    public void fazerCheckIn(Organizador organizador, int ingressoId) {
+    public synchronized void fazerCheckIn(Organizador organizador, int ingressoId) {
         throw new UnsupportedOperationException("TODO J-07");
     }
 
