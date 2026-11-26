@@ -1,0 +1,407 @@
+@startuml
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+
+package "ingressos.model" {
+
+    enum StatusIngresso {
+        RESERVADO
+        PAGO
+        UTILIZADO
+        CANCELADO
+        EXPIRADO
+    }
+
+    enum FormaPagamento {
+        PIX
+        CARTAO
+        CORTESIA
+    }
+
+    enum TipoComprovante {
+        ESTUDANTE
+        IDOSO
+        PCD
+    }
+
+    enum ClassificacaoIndicativa {
+        LIVRE
+        DEZ_ANOS
+        DOZE_ANOS
+        QUATORZE_ANOS
+        DEZESSEIS_ANOS
+        DEZOITO_ANOS
+        --
+        - idadeMinima: int
+        + getIdadeMinima(): int
+    }
+
+    enum FaixaEtaria {
+        CRIANCA
+        ADOLESCENTE
+        JOVEM
+        ADULTO
+        IDOSO
+        --
+        - idadeMinima: int
+        - idadeMaxima: int
+        + {static} daIdade(idade: int): FaixaEtaria
+    }
+
+    abstract class Usuario {
+        - id: int
+        - nome: String
+        - login: String
+        - senha: String
+        + autenticar(senhaDigitada: String): boolean
+        + getId(): int
+        + getNome(): String
+        + getLogin(): String
+    }
+
+    class Cliente {
+        - cpf: String
+        - dataNascimento: LocalDate
+        + idade(hoje: LocalDate): int
+        + faixaEtaria(hoje: LocalDate): FaixaEtaria
+        + getCpf(): String
+        + getDataNascimento(): LocalDate
+    }
+
+    class Organizador {
+        - empresa: String
+        + getEmpresa(): String
+    }
+
+    abstract class Evento {
+        - id: int
+        - nome: String
+        - dataHora: LocalDateTime
+        - capacidade: int
+        - organizadorId: int
+        - classificacao: ClassificacaoIndicativa
+        - cancelado: boolean
+        - lotes: List<Lote>
+        + {abstract} percentualReembolso(dataSolicitacao: LocalDateTime): double
+        + verificarIdade(cliente: Cliente, hoje: LocalDate): void
+        + adicionarLote(preco: double, quantidade: int): void
+        + getLoteAtual(): Lote
+        + buscarLote(numero: int): Lote
+        + cotaCortesias(): int
+        + totalVendidos(): int
+        + estaAbertoParaVenda(agora: LocalDateTime): boolean
+        + alterarDados(novoNome: String, novaDataHora: LocalDateTime): void
+        + cancelar(agora: LocalDateTime): void
+        + verificarDono(organizador: Organizador): void
+        + getId(): int
+        + getNome(): String
+        + getDataHora(): LocalDateTime
+        + getCapacidade(): int
+        + getOrganizadorId(): int
+        + getClassificacao(): ClassificacaoIndicativa
+        + isCancelado(): boolean
+        + getLotes(): List<Lote>
+    }
+
+    class EventoPresencial {
+        - endereco: String
+        + percentualReembolso(dataSolicitacao: LocalDateTime): double
+        + getEndereco(): String
+    }
+
+    class EventoOnline {
+        - linkTransmissao: String
+        + percentualReembolso(dataSolicitacao: LocalDateTime): double
+        + getLinkTransmissao(): String
+    }
+
+    class Lote {
+        - numero: int
+        - preco: double
+        - quantidade: int
+        - vendidos: int
+        + temVaga(): boolean
+        + ocuparVaga(): void
+        + liberarVaga(): void
+        + getNumero(): int
+        + getPreco(): double
+        + getQuantidade(): int
+        + getVendidos(): int
+    }
+
+    abstract class Ingresso {
+        + {static} MINUTOS_PARA_PAGAR: int = 10
+        - id: int
+        - eventoId: int
+        - clienteId: int
+        - numeroLote: int
+        - precoLote: double
+        - status: StatusIngresso
+        - dataReserva: LocalDateTime
+        - pagamento: Pagamento
+        + {abstract} calcularValor(): double
+        + transferirPara(novoClienteId: int): void
+        + estaVencida(agora: LocalDateTime): boolean
+        + pagar(meio: MeioPagamento, agora: LocalDateTime): void
+        + confirmarSemCobranca(forma: FormaPagamento, agora: LocalDateTime): void
+        + expirar(agora: LocalDateTime): void
+        + utilizar(dataHoraEvento: LocalDateTime, agora: LocalDateTime): void
+        + cancelar(percentualReembolso: double): double
+        + estaAtivo(): boolean
+        + verificarTitular(cliente: Cliente): void
+        # alterarTitular(novoClienteId: int): void
+        + getId(): int
+        + getEventoId(): int
+        + getClienteId(): int
+        + getNumeroLote(): int
+        + getPrecoLote(): double
+        + getStatus(): StatusIngresso
+        + getDataReserva(): LocalDateTime
+        + getPagamento(): Pagamento
+    }
+
+    class IngressoInteira {
+        - transferencias: int
+        + calcularValor(): double
+        + transferirPara(novoClienteId: int): void
+        + getTransferencias(): int
+    }
+
+    class IngressoMeia {
+        - tipoComprovante: TipoComprovante
+        - numeroComprovante: String
+        + calcularValor(): double
+        + getTipoComprovante(): TipoComprovante
+        + getNumeroComprovante(): String
+    }
+
+    class IngressoCortesia {
+        - motivo: String
+        + calcularValor(): double
+        + getMotivo(): String
+    }
+
+    class Pagamento {
+        - valor: double
+        - forma: FormaPagamento
+        - parcelas: int
+        - dataHora: LocalDateTime
+        - valorReembolsado: double
+        + registrarReembolso(valorDevolvido: double): void
+        + getValor(): double
+        + getForma(): FormaPagamento
+        + getParcelas(): int
+        + getDataHora(): LocalDateTime
+        + getValorReembolsado(): double
+    }
+
+    abstract class MeioPagamento {
+        + {abstract} calcularTotal(valorIngresso: double): double
+        + {abstract} autorizar(total: double): void
+        + {abstract} getForma(): FormaPagamento
+        + getParcelas(): int
+    }
+
+    class Pix {
+        + {static} DESCONTO: double = 0.05
+        + calcularTotal(valorIngresso: double): double
+        + autorizar(total: double): void
+        + getForma(): FormaPagamento
+    }
+
+    class CartaoCredito {
+        + {static} MAX_PARCELAS: int = 6
+        + {static} PARCELAS_SEM_JUROS: int = 3
+        + {static} JUROS_POR_PARCELA: double = 0.02
+        + {static} PARCELA_MINIMA: double = 10.0
+        - numero: String
+        - titular: String
+        - parcelas: int
+        + calcularTotal(valorIngresso: double): double
+        + autorizar(total: double): void
+        + getForma(): FormaPagamento
+        + getParcelas(): int
+        + getFinalCartao(): String
+    }
+
+    ' Heranças do modelo
+    Usuario <|-- Cliente
+    Cliente <|-- Organizador
+    Evento <|-- EventoPresencial
+    Evento <|-- EventoOnline
+    Ingresso <|-- IngressoInteira
+    Ingresso <|-- IngressoMeia
+    Ingresso <|-- IngressoCortesia
+    MeioPagamento <|-- Pix
+    MeioPagamento <|-- CartaoCredito
+
+    ' Composições e Associações com Multiplicidade
+    Evento "1" *-- "0..*" Lote : compõe >
+    Ingresso "1" *-- "0..1" Pagamento : gera >
+    Organizador "1" -- "0..*" Evento : organiza >
+    Cliente "1" -- "0..*" Ingresso : possui >
+    Evento "1" -- "0..*" Ingresso : refere-se >
+    Ingresso ..> MeioPagamento : usa >
+}
+
+package "ingressos.exception" {
+    class RuntimeException <<Java>>
+    class NegocioException
+    class DadoInvalidoException
+    class TransicaoInvalidaException
+    class ReservaExpiradaException
+    class IngressoEsgotadoException
+    class LimiteIngressosException
+    class AcessoNegadoException
+    class NaoEncontradoException
+    class IdadeMinimaException
+    class PagamentoRecusadoException
+    class PersistenciaException
+
+    RuntimeException <|-- NegocioException
+    RuntimeException <|-- PersistenciaException
+    NegocioException <|-- DadoInvalidoException
+    NegocioException <|-- TransicaoInvalidaException
+    NegocioException <|-- ReservaExpiradaException
+    NegocioException <|-- IngressoEsgotadoException
+    NegocioException <|-- LimiteIngressosException
+    NegocioException <|-- AcessoNegadoException
+    NegocioException <|-- NaoEncontradoException
+    NegocioException <|-- IdadeMinimaException
+    NegocioException <|-- PagamentoRecusadoException
+}
+
+package "ingressos.repository" {
+    class ArquivoJson {
+        + {static} salvar(caminho: String, lista: List<T>): void
+        + {static} carregar(caminho: String, tipoDaLista: Type): List<T>
+    }
+
+    class UsuarioRepository {
+        + buscarPorLogin(login: String): Usuario
+        + buscarClientePorId(id: int): Cliente
+        + salvarCliente(cliente: Cliente): void
+        + proximoId(): int
+    }
+
+    class EventoRepository {
+        + listarTodos(): List<Evento>
+        + buscarPorId(id: int): Evento
+        + salvar(evento: Evento): void
+        + remover(id: int): void
+        + proximoId(): int
+    }
+
+    class IngressoRepository {
+        + listarTodos(): List<Ingresso>
+        + buscarPorId(id: int): Ingresso
+        + listarPorEvento(eventoId: int): List<Ingresso>
+        + listarPorCliente(clienteId: int): List<Ingresso>
+        + salvar(ingresso: Ingresso): void
+        + proximoId(): int
+    }
+
+    UsuarioRepository ..> ArquivoJson
+    EventoRepository ..> ArquivoJson
+    IngressoRepository ..> ArquivoJson
+}
+
+package "ingressos.service" {
+    class AuthService {
+        + cadastrarCliente(nome: String, login: String, senha: String, cpf: String, dataNascimento: LocalDate): Cliente
+        + login(login: String, senha: String): Usuario
+    }
+
+    class EventoService {
+        + criarEventoPresencial(...): EventoPresencial
+        + criarEventoOnline(...): EventoOnline
+        + adicionarLote(org: Organizador, eventoId: int, preco: double, quantidade: int): void
+        + editarEvento(org: Organizador, eventoId: int, novoNome: String, novaDataHora: LocalDateTime): void
+        + removerEvento(org: Organizador, eventoId: int): void
+        + cancelarEvento(org: Organizador, eventoId: int): int
+        + listarDisponiveis(): List<Evento>
+        + listarDoOrganizador(org: Organizador): List<Evento>
+        + buscarEvento(eventoId: int): Evento
+        + recomendarEventos(cliente: Cliente): List<Evento>
+    }
+
+    class IngressoService {
+        + {static} LIMITE_POR_CLIENTE: int = 4
+        + reservarInteira(cliente: Cliente, eventoId: int): Ingresso
+        + reservarMeia(cliente: Cliente, eventoId: int, tipo: TipoComprovante, numeroComprovante: String): Ingresso
+        + pagar(cliente: Cliente, ingressoId: int, meio: MeioPagamento): Pagamento
+        + cancelar(cliente: Cliente, ingressoId: int): double
+        + transferir(cliente: Cliente, ingressoId: int, loginDestino: String): void
+        + emitirCortesia(org: Organizador, eventoId: int, loginCliente: String, motivo: String): Ingresso
+        + fazerCheckIn(org: Organizador, ingressoId: int): void
+        + listarDoCliente(cliente: Cliente): List<Ingresso>
+        + expirarReservasVencidas(): int
+    }
+
+    class RelatorioService {
+        + relatorioDeVendas(org: Organizador, eventoId: int): String
+    }
+
+    AuthService ..> UsuarioRepository
+    EventoService ..> EventoRepository
+    EventoService ..> IngressoRepository
+    EventoService ..> UsuarioRepository
+    IngressoService ..> EventoRepository
+    IngressoService ..> IngressoRepository
+    IngressoService ..> UsuarioRepository
+    RelatorioService ..> EventoRepository
+    RelatorioService ..> IngressoRepository
+}
+
+package "ingressos.ui" {
+    class Teclado {
+        + {static} lerTexto(rotulo: String): String
+        + {static} lerInt(rotulo: String): int
+        + {static} lerIntEntre(rotulo: String, minimo: int, maximo: int): int
+        + {static} lerDouble(rotulo: String): double
+        + {static} lerDataHora(rotulo: String): LocalDateTime
+        + {static} lerData(rotulo: String): LocalDate
+        + {static} formatar(dataHora: LocalDateTime): String
+    }
+
+    class Impressora {
+        + {static} evento(evento: Evento): void
+        + {static} ingresso(ingresso: Ingresso): void
+    }
+
+    class MenuPrincipal {
+        + exibir(): void
+    }
+
+    class MenuCliente {
+        + exibir(): void
+    }
+
+    class MenuOrganizador {
+        + exibir(): void
+    }
+
+    MenuPrincipal ..> AuthService
+    MenuPrincipal ..> MenuCliente
+    MenuPrincipal ..> MenuOrganizador
+    MenuCliente ..> EventoService
+    MenuCliente ..> IngressoService
+    MenuOrganizador ..> EventoService
+    MenuOrganizador ..> IngressoService
+    MenuOrganizador ..> RelatorioService
+    MenuOrganizador ..> MenuCliente
+    MenuPrincipal ..> Teclado
+    MenuCliente ..> Teclado
+    MenuCliente ..> Impressora
+    MenuOrganizador ..> Teclado
+    MenuOrganizador ..> Impressora
+}
+
+package "ingressos" {
+    class Main {
+        + {static} main(args: String[]): void
+    }
+    Main ..> MenuPrincipal
+}
+@enduml
