@@ -16,6 +16,7 @@ import ingressos.model.MeioPagamento;
 import ingressos.model.Organizador;
 import ingressos.model.Pagamento;
 import ingressos.model.TipoComprovante;
+import ingressos.model.Usuario;
 import ingressos.repository.EventoRepository;
 import ingressos.repository.IngressoRepository;
 import ingressos.repository.UsuarioRepository;
@@ -82,11 +83,29 @@ public class IngressoService {
     }
 
     public synchronized double cancelar(Cliente cliente, int ingressoId) {
-        throw new UnsupportedOperationException("TODO J-06");
+        LocalDateTime agora = LocalDateTime.now();
+        Ingresso ingresso = buscarDoCliente(cliente, ingressoId);
+        Evento evento = buscarEventoAberto(ingresso.getEventoId());
+
+        double percentual = evento.percentualReembolso(agora);
+        double devolvido = ingresso.cancelar(percentual);
+
+        liberarVaga(ingresso);
+        ingressos.salvar(ingresso);
+
+        return devolvido;
     }
 
     public synchronized void transferir(Cliente cliente, int ingressoId, String loginDestino) {
-        throw new UnsupportedOperationException("TODO J-06");
+        Ingresso ingresso = buscarDoCliente(cliente, ingressoId);
+        Usuario destino = usuarios.buscarPorLogin(loginDestino);
+
+        if (!(destino instanceof Cliente)) throw new NaoEncontradoException("Cliente destino nao encontrado");
+
+        validarLimite(destino.getId(), ingresso.getEventoId());
+    
+        ingresso.transferirPara(destino.getId());
+        ingressos.salvar(ingresso);
     }
 
     public synchronized Ingresso emitirCortesia(Organizador organizador, int eventoId, String loginCliente,

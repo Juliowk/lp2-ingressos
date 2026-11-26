@@ -18,6 +18,7 @@ import ingressos.model.EventoOnline;
 import ingressos.model.EventoPresencial;
 import ingressos.model.Ingresso;
 import ingressos.model.IngressoInteira;
+import ingressos.model.IngressoMeia;
 import ingressos.model.Lote;
 import ingressos.model.Organizador;
 import ingressos.model.Pagamento;
@@ -31,7 +32,6 @@ import ingressos.repository.UsuarioRepository;
 import ingressos.service.AuthService;
 import ingressos.service.EventoService;
 import ingressos.service.IngressoService;
-import ingressos.service.RelatorioService;
 
 public class TesteServicos {
     public static void main(String[] args) {
@@ -42,12 +42,12 @@ public class TesteServicos {
         AuthService auth = new AuthService(usuarios);
         EventoService eventoService = new EventoService(eventos, ingressos, usuarios);
         IngressoService ingressoService = new IngressoService(eventos, ingressos, usuarios);
-        RelatorioService relatorioService = new RelatorioService(eventos, ingressos);
 
         testarAuth(auth);
         EventoPresencial show = testarEventos(eventoService, usuarios);
         testarIngressos(ingressoService, auth, usuarios, show);
         testarPagamento(ingressoService, ingressos, usuarios, show);
+        testarCancelarETransferir(ingressoService, eventoService, usuarios, show);
     }
 
     private static void testarAuth(AuthService auth) {
@@ -293,5 +293,93 @@ public class TesteServicos {
         else
             System.out.println("FALHOU 6 - expiradas: " + expiradas + ", status: " + antiga.getStatus()
                     + ", vendidos: " + vendidosAntes + " -> " + lote2.getVendidos());
+    }
+
+    private static void testarCancelarETransferir(IngressoService ingressoService, EventoService eventoService,
+            UsuarioRepository usuarios, EventoPresencial show) {
+        System.out.println("===== J-06: cancelar e transferir =====");
+
+        Cliente ana = (Cliente) usuarios.buscarPorLogin("ana");
+        Cliente bia = (Cliente) usuarios.buscarPorLogin("bia");
+        Organizador admin = (Organizador) usuarios.buscarPorLogin("admin");
+
+        List<Ingresso> daAna = ingressoService.listarDoCliente(ana);
+        Ingresso pago = daAna.get(0);
+        Ingresso reservado = daAna.get(1);
+        Lote lote1 = show.buscarLote(1);
+
+        int vendidosAntes = lote1.getVendidos();
+        double devolvido = ingressoService.cancelar(ana, pago.getId());
+
+        if (Math.abs(devolvido - 38.0) < 0.001 && pago.getStatus() == StatusIngresso.CANCELADO
+                && lote1.getVendidos() == vendidosAntes - 1)
+            System.out.println(
+                    "OK 1 - presencial daqui a 10 dias devolveu 100% (R$ " + devolvido + ") e a vaga voltou ao lote 1");
+        else
+            System.out.println("FALHOU 1 devolveu R$ " + devolvido + ", status " + pago.getStatus() + ", vendidos "
+                    + vendidosAntes + " -> " + lote1.getVendidos() + " (esperado R$ 38.0 e CANCELADO)");
+
+        devolvido = ingressoService.cancelar(ana, reservado.getId());
+
+        if (devolvido == 0.0 && reservado.getStatus() == StatusIngresso.CANCELADO)
+            System.out.println("OK 2 - cancelar uma reserva nao paga devolve R$ 0");
+        else
+            System.out.println("FALHOU 2 - devolveu R$ " + devolvido + " e status " + reservado.getStatus());
+
+        try {
+            ingressoService.cancelar(ana, reservado.getId());
+            System.out.println("FALHOU 3 - cancelou o mesmo ingresso duas vezes");
+        } catch (TransicaoInvalidaException e) {
+            System.out.println("OK 3 - cancelar de novo barrado: " + e.getMessage());
+        }
+
+        EventoPresencial palestra = eventoService.criarEventoPresencial(admin, "Palestra",
+                LocalDateTime.now().plusDays(3), 10, ClassificacaoIndicativa.LIVRE, "Sala A");
+
+        eventoService.adicionarLote(admin, palestra.getId(), 40.0, 5);
+        Ingresso daPalestra = ingressoService.reservarInteira(ana, palestra.getId());
+        ingressoService.pagar(ana, daPalestra.getId(), new Pix());
+        devolvido = ingressoService.cancelar(ana, daPalestra.getId());
+
+        if (Math.abs(devolvido - 19.0) < 0.001)
+            System.out.println("OK 4 - presencial daqui a 3 dias devolveu 50% (R$ " + devolvido + ")");
+        else
+            System.out.println("FALHOU 4 - devolveu R$ " + devolvido + " (esperado R$ 19.0)");
+
+        Ingresso inteira = daAna.get(2);
+        ingressoService.pagar(ana, inteira.getId(), new Pix());
+        ingressoService.transferir(ana, inteira.getId(), "bia");
+
+        if (inteira.getClienteId() == bia.getId())
+            System.out.println("OK 5 - a inteira paga passou da ana para a bia");
+        else
+            System.out.println("FALHOU 5 - o ingresso continua com o cliente " + inteira.getClienteId());
+
+        try {
+            ingressoService.transferir(bia, inteira.getId(), "ana");
+            System.out.println("FALHOU 6 - transferiu a mesma inteira duas vezes (RN11)");
+        } catch (NegocioException e) {
+            System.out.println("OK 6 - segunda transferencia barrada: " + e.getMessage());
+        }
+
+        Ingresso meia = null;
+        for (Ingresso ingresso : ingressoService.listarDoCliente(bia)) {
+            if (ingresso instanceof IngressoMeia)
+                meia = ingresso;
+        }
+
+        try {
+            ingressoService.transferir(bia, meia.getId(), "ana");
+            System.out.println("FALHOU 7 - transferiu uma meia (RN11)");
+        } catch (NegocioException e) {
+            System.out.println("OK 7 - meia nao se transfere: " + e.getMessage());
+        }
+
+        try {
+            ingressoService.transferir(ana, daAna.get(3).getId(), "fulano");
+            System.out.println("FALHOU 8 - transferiu para um login que nao existe");
+        } catch (NaoEncontradoException e) {
+            System.out.println("OK 8 - destino inexistente barrado: " + e.getMessage());
+        }
     }
 }
