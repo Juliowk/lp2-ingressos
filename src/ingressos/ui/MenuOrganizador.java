@@ -43,6 +43,7 @@ public class MenuOrganizador {
             System.out.println("8 - Emitir cortesia");
             System.out.println("9 - Check-in");
             System.out.println("10 - Relatório de vendas");
+            System.out.println("11 - Comprar ingressos");
             System.out.println("0 - Sair");
             opcao = Teclado.lerInt("Opção: ");
             try { 
@@ -57,6 +58,7 @@ public class MenuOrganizador {
                     case 8 -> emitirCortesia();
                     case 9 -> fazerCheckIn();
                     case 10 -> relatorio();
+                    case 11 -> comprarIngressos();
                     case 0 -> System.out.println("Até logo!");
                     default -> System.out.println("Opção inválida.");
                 }
@@ -155,6 +157,10 @@ public class MenuOrganizador {
         System.out.println(texto);
     }
    
+    private void comprarIngressos() {
+        new MenuCliente(organizador, eventoService, ingressoService).exibir();
+    }
+    
     private boolean confirmar() {
         String resposta = Teclado.lerTexto("Digite S para confirmar: ");
         if (resposta.equalsIgnoreCase("S")) {

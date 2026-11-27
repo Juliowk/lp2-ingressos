@@ -11,6 +11,7 @@ import ingressos.model.Pix;
 import ingressos.model.TipoComprovante;
 import ingressos.service.EventoService;
 import ingressos.service.IngressoService;
+import java.time.LocalDate;
 import java.util.List;
 
 public class MenuCliente {
@@ -37,6 +38,7 @@ public class MenuCliente {
             System.out.println("5 - Meus ingressos");
             System.out.println("6 - Cancelar ingresso");
             System.out.println("7 - Transferir ingresso");
+            System.out.println("8 - Recomendados para você");
             System.out.println("0 - Sair");
             opcao = Teclado.lerInt("Opção: ");
             try {
@@ -48,6 +50,7 @@ public class MenuCliente {
                     case 5 -> listarMeusIngressos();
                     case 6 -> cancelarIngresso();
                     case 7 -> transferirIngresso();
+                    case 8 -> listarRecomendados();
                     case 0 -> System.out.println("Até logo!");
                     default -> System.out.println("Opção inválida.");
                 } 
@@ -135,5 +138,17 @@ public class MenuCliente {
         String loginDestino = Teclado.lerTexto("Login do destinatário: ");
         ingressoService.transferir(cliente, ingressoId, loginDestino);
         System.out.println("Ingresso transferido para " + loginDestino + ".");
+    }
+
+    private void listarRecomendados() {
+        List<Evento> recomendados = eventoService.recomendarEventos(cliente);
+        if (recomendados.isEmpty()) {
+            System.out.println("Nenhuma recomendação agora.");
+        } else {
+            System.out.println("Recomendados para a sua faixa etária (" + cliente.faixaEtaria(LocalDate.now()) + "):");
+            for (Evento e : recomendados) {
+                Impressora.evento(e);
+            }
+        }
     }
 }
