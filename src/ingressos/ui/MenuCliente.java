@@ -35,6 +35,8 @@ public class MenuCliente {
             System.out.println("3 - Reservar meia");
             System.out.println("4 - Pagar reserva");
             System.out.println("5 - Meus ingressos");
+            System.out.println("6 - Cancelar ingresso");
+            System.out.println("7 - Transferir ingresso");
             System.out.println("0 - Sair");
             opcao = Teclado.lerInt("Opção: ");
             try {
@@ -44,6 +46,8 @@ public class MenuCliente {
                     case 3 -> reservarMeia();
                     case 4 -> pagar();
                     case 5 -> listarMeusIngressos();
+                    case 6 -> cancelarIngresso();
+                    case 7 -> transferirIngresso();
                     case 0 -> System.out.println("Até logo!");
                     default -> System.out.println("Opção inválida.");
                 } 
@@ -113,5 +117,23 @@ public class MenuCliente {
                 Impressora.ingresso(i);
             }
         }
+    }
+
+    private void cancelarIngresso() {
+        int ingressoId = Teclado.lerInt("Id do ingresso: ");
+        String resposta = Teclado.lerTexto("Digite S para confirmar: ");
+        if (!resposta.equalsIgnoreCase("S")) {
+            System.out.println("Operação cancelada.");
+            return;
+        }
+        double reembolso = ingressoService.cancelar(cliente, ingressoId);
+        System.out.println("Ingresso cancelado. Reembolso: " + String.format("R$ %.2f", reembolso));
+    }
+    
+    private void transferirIngresso() {
+        int ingressoId = Teclado.lerInt("Id do ingresso: ");
+        String loginDestino = Teclado.lerTexto("Login do destinatário: ");
+        ingressoService.transferir(cliente, ingressoId, loginDestino);
+        System.out.println("Ingresso transferido para " + loginDestino + ".");
     }
 }
