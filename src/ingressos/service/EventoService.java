@@ -1,13 +1,15 @@
 package ingressos.service;
 
 import ingressos.exception.NaoEncontradoException;
+import ingressos.exception.NegocioException;
 import ingressos.model.ClassificacaoIndicativa;
 import ingressos.model.Cliente;
 import ingressos.model.Evento;
 import ingressos.model.EventoOnline;
 import ingressos.model.EventoPresencial;
+import ingressos.model.Ingresso;
 import ingressos.model.Organizador;
-
+import ingressos.model.StatusIngresso;
 import ingressos.repository.EventoRepository;
 import ingressos.repository.IngressoRepository;
 import ingressos.repository.UsuarioRepository;
@@ -57,23 +59,48 @@ public class EventoService {
     }
 
     public void editarEvento(Organizador organizador, int eventoId, String novoNome, LocalDateTime novaDataHora) {
-        throw new UnsupportedOperationException("TODO J-08");
+        Evento evento = buscarEvento(eventoId);
+        evento.verificarDono(organizador);
+        evento.alterarDados(novoNome, novaDataHora);
+        eventos.salvar(evento);
     }
 
     public void removerEvento(Organizador organizador, int eventoId) {
-        throw new UnsupportedOperationException("TODO J-08");
+        Evento evento = buscarEvento(eventoId);
+        evento.verificarDono(organizador);
+
+        if (!ingressos.listarPorEvento(eventoId).isEmpty())
+            throw new NegocioException("Evento com ingressos nao pode ser removido. Use cancelar.");
+
+        eventos.remover(eventoId);
     }
 
     public int cancelarEvento(Organizador organizador, int eventoId) {
-        throw new UnsupportedOperationException("TODO J-08");
+        LocalDateTime agora = LocalDateTime.now();
+        Evento evento = buscarEvento(eventoId);
+        evento.verificarDono(organizador);
+        evento.cancelar(agora);
+        eventos.salvar(evento);
+
+        int cancelados = 0;
+        for (Ingresso ingresso : ingressos.listarPorEvento(eventoId)) {
+            if (ingresso.getStatus() == StatusIngresso.RESERVADO || ingresso.getStatus() == StatusIngresso.PAGO) {
+                ingresso.cancelar(1.0);
+                ingressos.salvar(ingresso);
+                cancelados++;
+            }
+        }
+
+        return cancelados;
     }
 
     public List<Evento> listarDisponiveis() {
         LocalDateTime agora = LocalDateTime.now();
         List<Evento> disponiveis = new ArrayList<>();
-        
+
         for (Evento evento : eventos.listarTodos()) {
-            if (evento.estaAbertoParaVenda(agora)) disponiveis.add(evento);
+            if (evento.estaAbertoParaVenda(agora))
+                disponiveis.add(evento);
         }
 
         return disponiveis;
@@ -83,7 +110,8 @@ public class EventoService {
         List<Evento> disponiveis = new ArrayList<>();
 
         for (Evento evento : eventos.listarTodos()) {
-            if (evento.getOrganizadorId() == organizador.getId()) disponiveis.add(evento);
+            if (evento.getOrganizadorId() == organizador.getId())
+                disponiveis.add(evento);
         }
 
         return disponiveis;

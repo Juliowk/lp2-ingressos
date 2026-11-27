@@ -15,6 +15,7 @@ import ingressos.exception.TransicaoInvalidaException;
 import ingressos.model.CartaoCredito;
 import ingressos.model.ClassificacaoIndicativa;
 import ingressos.model.Cliente;
+import ingressos.model.Evento;
 import ingressos.model.EventoOnline;
 import ingressos.model.EventoPresencial;
 import ingressos.model.FormaPagamento;
@@ -52,6 +53,7 @@ public class TesteServicos {
         testarPagamento(ingressoService, ingressos, usuarios, show);
         testarCancelarETransferir(ingressoService, eventoService, usuarios, show);
         testarCortesiaECheckin(ingressoService, eventoService, usuarios, show);
+        testarEventoParte2(eventoService, ingressoService, usuarios, show);
     }
 
     private static void testarAuth(AuthService auth) {
@@ -479,6 +481,98 @@ public class TesteServicos {
             System.out.println("FALHOU 11 - fez check-in de um ingresso que nao existe");
         } catch (NaoEncontradoException e) {
             System.out.println("OK 11 - ingresso inexistente barrado: " + e.getMessage());
+        }
+    }
+
+    private static void testarEventoParte2(EventoService eventoService, IngressoService ingressoService,
+            UsuarioRepository usuarios, EventoPresencial show) {
+
+        System.out.println("===== J-08: editar, remover e cancelar evento =====");
+
+        Cliente ana = (Cliente) usuarios.buscarPorLogin("ana");
+        Cliente bia = (Cliente) usuarios.buscarPorLogin("bia");
+        Organizador admin = (Organizador) usuarios.buscarPorLogin("admin");
+        Organizador org2 = (Organizador) usuarios.buscarPorLogin("org2");
+
+        EventoPresencial oficina = eventoService.criarEventoPresencial(admin, "Oficina",
+                LocalDateTime.now().plusDays(5), 10, ClassificacaoIndicativa.LIVRE, "Lab 1");
+        LocalDateTime novaData = LocalDateTime.now().plusDays(7);
+        eventoService.editarEvento(admin, oficina.getId(), "Oficina de Git", novaData);
+
+        Evento editado = eventoService.buscarEvento(oficina.getId());
+        if (editado.getNome().equals("Oficina de Git") && editado.getDataHora().equals(novaData))
+            System.out.println("OK 1 - evento editado: nome e data novos");
+        else
+            System.out.println("FALHOU 1 - nome '" + editado.getNome() + "' data " + editado.getDataHora());
+
+        try {
+            eventoService.editarEvento(org2, oficina.getId(), "Hackeado", novaData);
+            System.out.println("FALHOU 2 - org2 editou o evento do admin");
+        } catch (AcessoNegadoException e) {
+            System.out.println("OK 2 - so o dono edita: " + e.getMessage());
+        }
+
+        try {
+            eventoService.editarEvento(admin, oficina.getId(), "Oficina", LocalDateTime.now().minusDays(1));
+            System.out.println("FALHOU 3 - aceitou uma data no passado");
+        } catch (DadoInvalidoException e) {
+            System.out.println("OK 3 - data no passado barrada: " + e.getMessage());
+        }
+
+        eventoService.removerEvento(admin, oficina.getId());
+        try {
+            eventoService.buscarEvento(oficina.getId());
+            System.out.println("FALHOU 4 - o evento sem vendas continua la depois de removido");
+        } catch (NaoEncontradoException e) {
+            System.out.println("OK 4 - evento sem vendas removido");
+        }
+
+        try {
+            eventoService.removerEvento(admin, show.getId());
+            System.out.println("FALHOU 5 - removeu um evento com ingressos (RN14)");
+        } catch (NegocioException e) {
+            System.out.println("OK 5 - RN14 barrada: " + e.getMessage());
+        }
+
+        EventoPresencial festa = eventoService.criarEventoPresencial(admin, "Festa", LocalDateTime.now().plusDays(4),
+                10, ClassificacaoIndicativa.LIVRE, "Patio");
+        eventoService.adicionarLote(admin, festa.getId(), 40.0, 5);
+
+        Ingresso pago = ingressoService.reservarInteira(ana, festa.getId());
+        ingressoService.pagar(ana, pago.getId(), new Pix());
+
+        Ingresso reservado = ingressoService.reservarInteira(bia, festa.getId());
+
+        try {
+            eventoService.cancelarEvento(org2, festa.getId());
+            System.out.println("FALHOU 6 - org2 cancelou o evento do admin");
+        } catch (AcessoNegadoException e) {
+            System.out.println("OK 6 - so o dono cancela: " + e.getMessage());
+        }
+
+        int cancelados = eventoService.cancelarEvento(admin, festa.getId());
+
+        if (cancelados == 2 && pago.getStatus() == StatusIngresso.CANCELADO
+                && reservado.getStatus() == StatusIngresso.CANCELADO
+                && Math.abs(pago.getPagamento().getValorReembolsado() - 38.0) < 0.001)
+            System.out.println("OK 7 - festa cancelada: 2 ingressos cancelados e o pago recebeu 100% (R$ "
+                    + pago.getPagamento().getValorReembolsado() + ") (RN12)");
+        else
+            System.out.println("FALHOU 7 - cancelados " + cancelados + ", status " + pago.getStatus() + " e "
+                    + reservado.getStatus() + ", reembolso R$ " + pago.getPagamento().getValorReembolsado());
+
+        try {
+            eventoService.cancelarEvento(admin, festa.getId());
+            System.out.println("FALHOU 8 - cancelou o mesmo evento duas vezes");
+        } catch (TransicaoInvalidaException e) {
+            System.out.println("OK 8 - cancelar de novo barrado: " + e.getMessage());
+        }
+
+        try {
+            ingressoService.reservarInteira(ana, festa.getId());
+            System.out.println("FALHOU 9 - vendeu ingresso de um evento cancelado");
+        } catch (NegocioException e) {
+            System.out.println("OK 9 - evento cancelado nao vende mais: " + e.getMessage());
         }
     }
 }
