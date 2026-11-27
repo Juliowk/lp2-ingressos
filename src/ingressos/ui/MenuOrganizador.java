@@ -5,6 +5,7 @@ import ingressos.model.ClassificacaoIndicativa;
 import ingressos.model.Evento;
 import ingressos.model.EventoOnline;
 import ingressos.model.EventoPresencial;
+import ingressos.model.Ingresso;
 import ingressos.model.Organizador;
 import ingressos.service.EventoService;
 import ingressos.service.IngressoService;
@@ -35,7 +36,13 @@ public class MenuOrganizador {
             System.out.println("1 - Criar evento presencial");
             System.out.println("2 - Criar evento online");
             System.out.println("3 - Meus eventos");
-            System.out.println("4 - Adicionar");
+            System.out.println("4 - Adicionar lote");
+            System.out.println("5 - Editar evento");
+            System.out.println("6 - Remover evento");
+            System.out.println("7 - Cancelar evento");
+            System.out.println("8 - Emitir cortesia");
+            System.out.println("9 - Check-in");
+            System.out.println("10 - Relatório de vendas");
             System.out.println("0 - Sair");
             opcao = Teclado.lerInt("Opção: ");
             try { 
@@ -44,6 +51,12 @@ public class MenuOrganizador {
                     case 2 -> criarEventoOnline();
                     case 3 -> listarMeusEventos();
                     case 4 -> adicionarLote();
+                    case 5 -> editarEvento();
+                    case 6 -> removerEvento();
+                    case 7 -> cancelarEvento();
+                    case 8 -> emitirCortesia();
+                    case 9 -> fazerCheckIn();
+                    case 10 -> relatorio();
                     case 0 -> System.out.println("Até logo!");
                     default -> System.out.println("Opção inválida.");
                 }
@@ -94,6 +107,61 @@ public class MenuOrganizador {
         int quantidade = Teclado.lerInt("Quantidade: ");
         eventoService.adicionarLote(organizador, eventoId, preco, quantidade);
         System.out.println("Lote adicionado.");
+    }
+
+    private void editarEvento() {
+        int eventoId = Teclado.lerInt("Id do evento: ");
+        String novoNome = Teclado.lerTexto("Novo nome: ");
+        LocalDateTime novaDataHora = Teclado.lerDataHora("Nova data e hora (dd/MM/aaaa HH:mm): ");
+        eventoService.editarEvento(organizador, eventoId, novoNome, novaDataHora);
+        System.out.println("Evento atualizado.");
+    }
+    
+    private void removerEvento() {
+        int eventoId = Teclado.lerInt("Id do evento: ");
+        if (!confirmar()) {
+            return;
+        }
+        eventoService.removerEvento(organizador, eventoId);
+        System.out.println("Evento removido.");
+    }
+   
+    private void cancelarEvento() {
+        int eventoId = Teclado.lerInt("Id do evento: ");
+        if (!confirmar()) {
+            return;
+        }
+        int cancelados = eventoService.cancelarEvento(organizador, eventoId);
+        System.out.println("Evento cancelado. " + cancelados + " ingressos reembolsados integralmente");
+    }
+    
+    private void emitirCortesia() {
+        int eventoId = Teclado.lerInt("Id do evento: ");
+        String login = Teclado.lerTexto("Login do cliente: ");
+        String motivo = Teclado.lerTexto("Motivo: ");
+        Ingresso cortesia = ingressoService.emitirCortesia(organizador, eventoId, login, motivo);
+        System.out.println("Cortesia #" + cortesia.getId() + " emitida para " + login + ".");
+    }
+    
+    private void fazerCheckIn() {
+        int ingressoId = Teclado.lerInt("Id do ingresso: ");
+        ingressoService.fazerCheckIn(organizador, ingressoId);
+        System.out.println("ENTRADA LIBERADA");
+    }
+    
+    private void relatorio() {
+        int eventoId = Teclado.lerInt("Id do evento: ");
+        String texto = relatorioService.relatorioDeVendas(organizador, eventoId);
+        System.out.println(texto);
+    }
+   
+    private boolean confirmar() {
+        String resposta = Teclado.lerTexto("Digite S para confirmar: ");
+        if (resposta.equalsIgnoreCase("S")) {
+            return true;
+        }
+        System.out.println("Operação cancelada");
+        return false;
     }
 
     private ClassificacaoIndicativa lerClassificacao() {
