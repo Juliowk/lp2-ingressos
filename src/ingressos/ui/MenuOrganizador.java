@@ -32,7 +32,7 @@ public class MenuOrganizador {
         int opcao = -1;
         while (opcao != 0) {
             ingressoService.expirarReservasVencidas();
-            System.out.println("\n=== Área do Organizador: " + organizador.getNome() + "===");
+            System.out.println("\n=== Área do Organizador: " + organizador.getNome() + " ===");
             System.out.println("1 - Criar evento presencial");
             System.out.println("2 - Criar evento online");
             System.out.println("3 - Meus eventos");
