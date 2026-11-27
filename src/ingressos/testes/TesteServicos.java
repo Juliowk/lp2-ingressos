@@ -36,6 +36,7 @@ import ingressos.repository.UsuarioRepository;
 import ingressos.service.AuthService;
 import ingressos.service.EventoService;
 import ingressos.service.IngressoService;
+import ingressos.service.RelatorioService;
 
 public class TesteServicos {
     public static void main(String[] args) {
@@ -46,6 +47,7 @@ public class TesteServicos {
         AuthService auth = new AuthService(usuarios);
         EventoService eventoService = new EventoService(eventos, ingressos, usuarios);
         IngressoService ingressoService = new IngressoService(eventos, ingressos, usuarios);
+        RelatorioService relatorioService = new RelatorioService(eventos, ingressos);
 
         testarAuth(auth);
         EventoPresencial show = testarEventos(eventoService, usuarios);
@@ -54,6 +56,7 @@ public class TesteServicos {
         testarCancelarETransferir(ingressoService, eventoService, usuarios, show);
         testarCortesiaECheckin(ingressoService, eventoService, usuarios, show);
         testarEventoParte2(eventoService, ingressoService, usuarios, show);
+        testarRelatorio(relatorioService, eventoService, ingressoService, usuarios);
     }
 
     private static void testarAuth(AuthService auth) {
@@ -573,6 +576,83 @@ public class TesteServicos {
             System.out.println("FALHOU 9 - vendeu ingresso de um evento cancelado");
         } catch (NegocioException e) {
             System.out.println("OK 9 - evento cancelado nao vende mais: " + e.getMessage());
+        }
+    }
+
+    private static void testarRelatorio(RelatorioService relatorioService, EventoService eventoService,
+            IngressoService ingressoService,
+            UsuarioRepository usuarios) {
+        System.out.println("===== J-09: relatorio de vendas =====");
+
+        Cliente ana = (Cliente) usuarios.buscarPorLogin("ana");
+        Cliente bia = (Cliente) usuarios.buscarPorLogin("bia");
+        Organizador admin = (Organizador) usuarios.buscarPorLogin("admin");
+        Organizador org2 = (Organizador) usuarios.buscarPorLogin("org2");
+
+        EventoPresencial feira = eventoService.criarEventoPresencial(admin, "Feira de Ciencias",
+                LocalDateTime.now().plusDays(10), 10, ClassificacaoIndicativa.LIVRE, "Ginasio");
+
+        eventoService.adicionarLote(admin, feira.getId(), 40.0, 2);
+        eventoService.adicionarLote(admin, feira.getId(), 60, 3);
+
+        Ingresso i1 = ingressoService.reservarInteira(ana, feira.getId());
+        ingressoService.pagar(ana, i1.getId(), new Pix());
+
+        Ingresso i2 = ingressoService.reservarMeia(bia, feira.getId(), TipoComprovante.ESTUDANTE, "2024001");
+        ingressoService.pagar(bia, i2.getId(), new CartaoCredito("1234567812345678", "Bia", 1));
+
+        Ingresso i3 = ingressoService.reservarInteira(ana, feira.getId());
+        ingressoService.pagar(ana, i3.getId(), new CartaoCredito("1234567812345678", "Ana", 3));
+
+        ingressoService.cancelar(ana, i3.getId());
+        ingressoService.reservarInteira(bia, feira.getId());
+        ingressoService.emitirCortesia(admin, feira.getId(), "ana", "Convidada");
+
+        String texto = relatorioService.relatorioDeVendas(admin, feira.getId());
+        System.out.println(texto);
+
+        if (texto.contains("Lote 1:  2/2  vendidos a R$ 40,00") && texto.contains("Lote 2:  1/3  vendidos a R$ 60,00"))
+            System.out.println("OK 1 - lotes: 2/2 no lote 1 e 1/3 no lote 2 (o cancelado devolveu a vaga)");
+        else
+            System.out.println("FALHOU 1 - linhas dos lotes erradas");
+
+        if (texto.contains("Por tipo (ativos): Inteira 2 | Meia 1 | Cortesia 1"))
+            System.out.println("OK 2 - por tipo: so conta os ativos");
+        else
+            System.out.println("FALHOU 2 - contagem por tipo errada");
+
+        if (texto.contains("Por status: RESERVADO 1 | PAGO 3 | UTILIZADO 0 | CANCELADO 1 | EXPIRADO 0"))
+            System.out.println("OK 3 - por status");
+        else
+            System.out.println("FALHOU 3 - contagem por status errada");
+
+        if (texto.contains("Por forma de pagamento: PIX 1 | CARTAO 2 | CORTESIA 1"))
+            System.out.println("OK 4 - por forma de pagamento (o cancelado continua contando como CARTAO)");
+        else
+            System.out.println("FALHOU 4 - contagem por forma de pagamento errada");
+
+        if (texto.contains("Receita bruta: R$ 118,00 | Reembolsado: R$ 60,00 | Receita líquida: R$ 58,00"))
+            System.out.println("OK 5 - receita: 38 + 20 + 60 + 0 = 118, menos 60 devolvidos = 58");
+        else
+            System.out.println("FALHOU 5 - valores de receita errados");
+
+        if (texto.contains("Ocupação: 4/10 (40%)"))
+            System.out.println("OK 6 - ocupacao: 4 ativos de 10");
+        else
+            System.out.println("FALHOU 6 - ocupacao errada");
+
+        try {
+            relatorioService.relatorioDeVendas(org2, feira.getId());
+            System.out.println("FALHOU 7 - org2 viu o relatorio do evento do admin");
+        } catch (AcessoNegadoException e) {
+            System.out.println("OK 7 - so o dono ve o relatorio: " + e.getMessage());
+        }
+
+        try {
+            relatorioService.relatorioDeVendas(admin, 999);
+            System.out.println("FALHOU 8 - gerou relatorio de um evento que nao existe");
+        } catch (NaoEncontradoException e) {
+            System.out.println("OK 8 - evento inexistente barrado: " + e.getMessage());
         }
     }
 }
