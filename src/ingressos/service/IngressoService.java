@@ -1,14 +1,17 @@
 package ingressos.service;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import ingressos.exception.DadoInvalidoException;
 import ingressos.exception.IngressoEsgotadoException;
 import ingressos.exception.LimiteIngressosException;
 import ingressos.exception.NaoEncontradoException;
 import ingressos.exception.NegocioException;
 import ingressos.model.Cliente;
 import ingressos.model.Evento;
+import ingressos.model.FaixaEtaria;
 import ingressos.model.FormaPagamento;
 import ingressos.model.Ingresso;
 import ingressos.model.IngressoCortesia;
@@ -41,6 +44,8 @@ public class IngressoService {
     public synchronized Ingresso reservarInteira(Cliente cliente, int eventoId) {
         Evento evento = buscarEventoAberto(eventoId);
 
+        evento.verificarIdade(cliente, LocalDate.now());
+
         if (evento.getOrganizadorId() == cliente.getId())
             throw new NegocioException("O organizador nao compra ingresso do proprio evento. Use a cortesia.");
 
@@ -59,6 +64,11 @@ public class IngressoService {
     public synchronized Ingresso reservarMeia(Cliente cliente, int eventoId, TipoComprovante tipo,
             String numeroComprovante) {
         Evento evento = buscarEventoAberto(eventoId);
+
+        evento.verificarIdade(cliente, LocalDate.now());
+
+        if (tipo == TipoComprovante.IDOSO && cliente.faixaEtaria(LocalDate.now()) != FaixaEtaria.IDOSO)
+            throw new DadoInvalidoException("Meia-entrada de idoso e so para quem tem 60 anos ou mais");
 
         if (evento.getOrganizadorId() == cliente.getId())
             throw new NegocioException("O organizador nao compra ingresso do proprio evento. Use a cortesia.");
@@ -106,6 +116,9 @@ public class IngressoService {
         if (!(destino instanceof Cliente))
             throw new NaoEncontradoException("Cliente destino nao encontrado");
 
+        Evento evento = eventos.buscarPorId(ingresso.getEventoId());
+        evento.verificarIdade((Cliente) destino, LocalDate.now());
+
         validarLimite(destino.getId(), ingresso.getEventoId());
 
         ingresso.transferirPara(destino.getId());
@@ -122,6 +135,7 @@ public class IngressoService {
         if (!(destino instanceof Cliente))
             throw new NaoEncontradoException("Cliente " + loginCliente + " nao encontrado");
 
+        evento.verificarIdade((Cliente) destino, LocalDate.now());
         int emitidas = 0;
         for (Ingresso ingresso : ingressos.listarPorEvento(eventoId)) {
             if (ingresso instanceof IngressoCortesia && ingresso.estaAtivo())

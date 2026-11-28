@@ -6,6 +6,7 @@ import java.util.List;
 
 import ingressos.exception.AcessoNegadoException;
 import ingressos.exception.DadoInvalidoException;
+import ingressos.exception.IdadeMinimaException;
 import ingressos.exception.IngressoEsgotadoException;
 import ingressos.exception.LimiteIngressosException;
 import ingressos.exception.NaoEncontradoException;
@@ -57,6 +58,7 @@ public class TesteServicos {
         testarCortesiaECheckin(ingressoService, eventoService, usuarios, show);
         testarEventoParte2(eventoService, ingressoService, usuarios, show);
         testarRelatorio(relatorioService, eventoService, ingressoService, usuarios);
+        testarIdadeERecomendacao(auth, eventoService, ingressoService, usuarios);
     }
 
     private static void testarAuth(AuthService auth) {
@@ -654,5 +656,58 @@ public class TesteServicos {
         } catch (NaoEncontradoException e) {
             System.out.println("OK 8 - evento inexistente barrado: " + e.getMessage());
         }
+    }
+
+    private static void testarIdadeERecomendacao(AuthService auth, EventoService eventoService,
+            IngressoService ingressoService, UsuarioRepository usuarios) {
+        System.out.println("===== J-13: idade e recomendacao =====");
+
+        Organizador admin = (Organizador) usuarios.buscarPorLogin("admin");
+        Cliente teen = auth.cadastrarCliente("Teen", "teen", "1234", "333.333.333-33", LocalDate.of(2012, 5, 10));
+
+        EventoPresencial festa = eventoService.criarEventoPresencial(admin, "Festa 18+",
+                LocalDateTime.now().plusDays(15), 50, ClassificacaoIndicativa.DEZOITO_ANOS, "Boate");
+        eventoService.adicionarLote(admin, festa.getId(), 80.0, 40);
+
+        if (!eventoService.recomendarEventos(teen).contains(festa))
+            System.out.println("OK 1 - evento de 18 anos nao aparece para quem nasceu em 2012");
+        else
+            System.out.println("FALHOU 1 - recomendou evento 18+ para menor de idade");
+
+        try {
+            ingressoService.reservarInteira(teen, festa.getId());
+            System.out.println("FALHOU 2 - menor de idade reservou evento 18+");
+        } catch (IdadeMinimaException e) {
+            System.out.println("OK 2 - reserva barrada: " + e.getMessage());
+        }
+
+        EventoPresencial a = eventoService.criarEventoPresencial(admin, "Evento A",
+                LocalDateTime.now().plusDays(20), 50, ClassificacaoIndicativa.LIVRE, "Praca");
+        eventoService.adicionarLote(admin, a.getId(), 30.0, 40);
+        EventoPresencial b = eventoService.criarEventoPresencial(admin, "Evento B",
+                LocalDateTime.now().plusDays(20), 50, ClassificacaoIndicativa.LIVRE, "Parque");
+        eventoService.adicionarLote(admin, b.getId(), 30.0, 40);
+
+        try {
+            ingressoService.reservarMeia(teen, a.getId(), TipoComprovante.IDOSO, "000");
+            System.out.println("FALHOU 3 - adolescente conseguiu meia de idoso");
+        } catch (DadoInvalidoException e) {
+            System.out.println("OK 3 - meia de idoso barrada: " + e.getMessage());
+        }
+
+        Cliente jovem1 = auth.cadastrarCliente("Jovem 1", "jovem1", "1234", "444.444.444-41", LocalDate.of(2004, 1, 1));
+        Cliente jovem2 = auth.cadastrarCliente("Jovem 2", "jovem2", "1234", "444.444.444-42", LocalDate.of(2004, 1, 1));
+        Cliente jovem3 = auth.cadastrarCliente("Jovem 3", "jovem3", "1234", "444.444.444-43", LocalDate.of(2004, 1, 1));
+        ingressoService.reservarInteira(jovem1, b.getId());
+        ingressoService.reservarInteira(jovem2, b.getId());
+        ingressoService.reservarInteira(jovem3, b.getId());
+
+        Cliente jovem4 = auth.cadastrarCliente("Jovem 4", "jovem4", "1234", "444.444.444-44", LocalDate.of(2004, 1, 1));
+        List<Evento> recomendados = eventoService.recomendarEventos(jovem4);
+        if (recomendados.indexOf(b) >= 0 && recomendados.indexOf(b) < recomendados.indexOf(a))
+            System.out.println("OK 4 - B (3 compradores JOVEM) vem antes de A (nenhum)");
+        else
+            System.out.println("FALHOU 4 - ordem errada: B na posicao " + recomendados.indexOf(b)
+                    + ", A na posicao " + recomendados.indexOf(a));
     }
 }

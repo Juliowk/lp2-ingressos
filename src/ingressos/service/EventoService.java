@@ -7,6 +7,7 @@ import ingressos.model.Cliente;
 import ingressos.model.Evento;
 import ingressos.model.EventoOnline;
 import ingressos.model.EventoPresencial;
+import ingressos.model.FaixaEtaria;
 import ingressos.model.Ingresso;
 import ingressos.model.Organizador;
 import ingressos.model.StatusIngresso;
@@ -14,8 +15,10 @@ import ingressos.repository.EventoRepository;
 import ingressos.repository.IngressoRepository;
 import ingressos.repository.UsuarioRepository;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 public class EventoService {
@@ -126,7 +129,28 @@ public class EventoService {
     }
 
     public List<Evento> recomendarEventos(Cliente cliente) {
-        throw new UnsupportedOperationException("TODO J-13");
+        LocalDate hoje = LocalDate.now();
+        FaixaEtaria minhaFaixa = cliente.faixaEtaria(hoje);
+        List<Evento> recomendados = new ArrayList<>();
+
+        for (Evento evento : listarDisponiveis())
+            if (cliente.idade(hoje) >= evento.getClassificacao().getIdadeMinima())
+                recomendados.add(evento);
+
+        recomendados.sort(
+                Comparator.comparingInt((Evento evento) -> compradoresDaFaixa(evento, minhaFaixa, hoje)).reversed());
+        return recomendados;
+    }
+
+    private int compradoresDaFaixa(Evento evento, FaixaEtaria faixa, LocalDate hoje) {
+        int total = 0;
+        for (Ingresso ingresso : ingressos.listarPorEvento(evento.getId())) {
+            Cliente cliente = usuarios.buscarClientePorId(ingresso.getClienteId());
+            if (ingresso.estaAtivo() && cliente != null && cliente.faixaEtaria(hoje) == faixa)
+                total++;
+        }
+
+        return total;
     }
 
 }
