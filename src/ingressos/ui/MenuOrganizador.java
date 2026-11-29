@@ -134,7 +134,9 @@ public class MenuOrganizador {
             return;
         }
         int cancelados = eventoService.cancelarEvento(organizador, eventoId);
-        System.out.println("Evento cancelado. " + cancelados + " ingressos reembolsados integralmente");
+        System.out.println("Evento cancelado. " + cancelados 
+                + (cancelados == 1 ? " ingresso reembolsado" : " ingressos reembolsados")
+                + " integralmente.");
     }
     
     private void emitirCortesia() {

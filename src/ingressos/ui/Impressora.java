@@ -56,7 +56,7 @@ public class Impressora {
             tipo = "Inteira";
         }
 
-        String linha = "[" + ingresso.getId() + "]" + tipo 
+        String linha = "[" + ingresso.getId() + "] " + tipo 
                 + " | Evento #" + ingresso.getEventoId()
                 + " | Lote " + ingresso.getNumeroLote()
                 + " | " + dinheiro(ingresso.calcularValor())

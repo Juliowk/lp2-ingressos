@@ -64,7 +64,7 @@ public class MenuPrincipal {
         String login = Teclado.lerTexto("Login: ");
         String senha = Teclado.lerTexto("Senha: ");
         String cpf = Teclado.lerTexto("CPF: ");
-        LocalDate nascimento = Teclado.lerData("Data de nascimento (dd/mm/aaaa)");
+        LocalDate nascimento = Teclado.lerData("Data de nascimento (dd/mm/aaaa): ");
         auth.cadastrarCliente(nome, login, senha, cpf, nascimento);
         System.out.println("Cadastro feito! Agora entre com o seu login.");
     }
